@@ -226,7 +226,7 @@ export class PlayScreen implements Screen {
     const { moves, mode } = game.saved;
     const after = game.answer === 'took it' ? ' They found it.' : game.answer === 'missed it' ? ' They missed it.' : '';
     // On a small screen the offer to stop needs the room.
-    const recap = advice && !game.pause ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}${advice.fine ? ` ${advice.fine}` : ''}</span></p>` : '';
+    const recap = advice && !game.pause ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}</span></p>` : '';
     const theirs = game.chess.history({ verbose: true }).at(-1);
     const under = theirs ? played('They', theirs) : 'You start';
     const habit = moves.length < 2 ? focus()?.habit : undefined;

@@ -94,7 +94,7 @@ export class FinishScreen implements Screen {
       return uci ? { uci, reason: null } : null;
     }
     try {
-      const lines = await this.app.engine.search(this.chess.fen(), { depth: 18, movetime: 900, lines: 8 });
+      const lines = await this.app.engine.search(this.chess.fen(), { depth: 18, movetime: 1500, lines: 8 });
       return lines.length ? teachingMove(this.finish, this.chess, lines) : null;
     } catch {
       this.app.engineState = 'broken';

@@ -245,7 +245,7 @@ export class Game {
   /** The move before the one to play, so that the coach can tell taking back from taking something free. */
   private last(): LastMove | undefined {
     const move = this.chess.history({ verbose: true }).at(-1);
-    return move && { uci: move.from + move.to + (move.promotion ?? ''), captured: !!move.captured };
+    return move && { uci: move.from + move.to + (move.promotion ?? ''), captured: move.captured };
   }
 
   private async loadHint(): Promise<void> {

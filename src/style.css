@@ -959,9 +959,6 @@ nav[aria-label='Main'] a:focus-visible {
   min-height: 48px;
   padding: 4px 12px;
 }
-.fine {
-  font-weight: 700;
-}
 .chance p {
   display: flex;
   align-items: center;

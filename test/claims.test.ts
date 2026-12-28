@@ -30,10 +30,12 @@ describe('verdicts', () => {
     const { why } = await told('r3kb1r/p1p2ppp/2n1q1n1/8/1p6/NP2P2P/P1P4P/R1B1QRK1 w kq - 0 17', 'e1e2');
     expect(why).toContain('knight on a3 was already in danger');
   });
-  it('does not blame an even trade', async () => {
+  it('names the bishop that hangs, and never calls it an even trade', async () => {
     const advice = await told('r4rk1/pppb1ppp/8/3pP3/1b1QPP1q/2N5/PPP1N1BP/R1B2RK1 b - - 0 16', 'd5e4');
-    expect(advice.given).toBe(0);
-    expect(advice.why).toContain('even');
+    // Stockfish at depth 20: queen takes b4 wins the bishop, about two pawns worse than saving it.
+    expect(advice.why).toContain('take your bishop');
+    expect(advice.why).not.toMatch(/even|strong/);
+    expect(advice.grade).not.toBe('best');
   });
   it('sees that a pawn move allows checkmate, even in a lost game', async () => {
     const advice = await told('8/p5p1/7k/1p2PQ2/5Ppr/1P6/P1P4R/2BR2K1 b - - 0 35', 'a7a5');

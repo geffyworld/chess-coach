@@ -36,8 +36,8 @@ export function betterLine(advice: Advice): string {
 
 export function adviceCard(advice: Advice, showBetter: boolean, under = GRADE_NAME[advice.grade], after = ''): string {
   const { habit, grade } = advice;
-  const title = habit ? HABITS[habit].line : grade === 'best' || grade === 'good' ? 'Solid move' : 'There was something stronger';
-  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}${after}</p>${advice.fine ? `<p class="fine">${advice.fine}</p>` : ''}${showBetter ? betterLine(advice) : ''}${chance(advice)}`;
+  const title = habit ? HABITS[habit].line : grade === 'best' || grade === 'good' ? 'Good move' : 'There was something stronger';
+  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}${after}</p>${showBetter ? betterLine(advice) : ''}${chance(advice)}`;
 }
 
 const MARK: Record<Grade, [IconName, string]> = { best: ['star', 'Best move'], good: ['check', 'Good'], weak: ['alert', 'Could be better'], bad: ['cross', 'Mistake'] };
