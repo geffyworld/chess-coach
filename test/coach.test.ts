@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { captureGain, gainOf, moveFrom, say } from '../src/board-facts.ts';
 import { hint, judge, study } from '../src/coach.ts';
+import { reasonFor } from '../src/reasons.ts';
 import { parseInfo, winChance } from '../src/engine.ts';
-import { LEVELS, pickMove } from '../src/opponent.ts';
+import { LEVELS, opponentMove } from '../src/opponent.ts';
 
 const engine = nodeEngine();
 const after = (sans: string) => {
@@ -41,10 +42,6 @@ describe('engine lines', () => {
     expect(parseInfo('info depth 9 score cp 12 lowerbound nodes 5 pv e2e4')).toBeNull();
     expect(winChance({ cp: 0, mate: null })).toBe(50);
   });
-  it('keeps the easiest opponent from choosing its very worst moves', () => {
-    const lines = [0, -100, -2000].map((cp, i) => ({ pv: [`m${i}`], cp, mate: null }));
-    for (let r = 0; r < 1; r += 0.05) expect(pickMove(lines, LEVELS[1], () => r)).not.toBe('m2');
-  });
 });
 
 describe('coach', () => {
@@ -74,5 +71,60 @@ describe('coach', () => {
   });
   it('praises a new piece', async () => {
     expect(await coach('e4 e5', 'g1f3')).toMatchObject({ grade: 'best', habit: 'develop' });
+  });
+});
+
+describe('reasons', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const cases: [fen: string, uci: string, text: string | null][] = [
+    [START, 'e2e4', 'takes space in the centre and opens a path for a bishop'],
+    [START, 'g1f3', 'brings out a new knight'],
+    ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'f2f3', 'guards your knight on e4'],
+    ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'e4c3', 'moves your knight to safety'],
+    ['6k1/5ppp/2n5/8/8/5B2/5PPP/6K1 w - - 0 1', 'f3c6', 'wins the knight for free'],
+    ['6k1/5ppp/8/3q4/8/2N5/5PPP/R5K1 w - - 0 1', 'a1a8', 'gives check, so they must answer it first'],
+    ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'd1d8', 'is checkmate']
+  ];
+  for (const [fen, uci, text] of cases)
+    it(`${uci}: ${text}`, () => {
+      expect(reasonFor(fen, uci)?.text ?? null).toBe(text);
+    });
+  it('never says a piece is safe when a check only puts the capture off', async () => {
+    for (const [fen, uci] of [
+      ['2b1q1r1/3pk1bp/2p3p1/B4p2/2PNP1n1/PP1N4/5PPP/R2Q1RK1 w - - 3 24', 'a5b4'],
+      ['2bk3r/3p2b1/2p1P1p1/7p/1BP3n1/PP3Q2/5PPP/R1N2RK1 w - - 1 30', 'b4a5']
+    ])
+      expect((await judge(engine, fen, await study(engine, fen), uci)).why).not.toContain('safe');
+  });
+});
+
+describe('what the coach stops for', () => {
+  it('lets a slip without a lesson pass, and stops for a lost piece', async () => {
+    expect(await coach('e4 e5 Nf3 d6', 'f3g5')).toMatchObject({ pause: true, given: 3, chance: { guard: false } });
+    expect(await coach('', 'e2e4')).toMatchObject({ pause: false, given: 0, habit: 'develop' });
+  });
+  it('asks questions that fit the move', async () => {
+    const fen = after('');
+    expect(await hint(engine, fen, await study(engine, fen))).toMatchObject({ title: 'Can a pawn take the centre?', habit: 'develop' });
+  });
+  it('calls stalemate a draw', async () => {
+    const fen = 'k7/8/8/8/1Q6/8/8/K7 w - - 0 1';
+    expect(await judge(engine, fen, await study(engine, fen), 'b4b6')).toMatchObject({ grade: 'bad', habit: 'finish' });
+  });
+});
+
+describe('opponents', () => {
+  it('mostly take a free queen, from Learner up', async () => {
+    const boards = ['e4 d5 exd5 Qxd5 Nc3 Nf6', 'd4 d5 Bf4 Nc6 e3 Qd6'];
+    for (const level of LEVELS.slice(1)) {
+      let taken = 0;
+      let seed = 7;
+      const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+      for (let i = 0; i < 20; i++) {
+        const fen = after(boards[i % boards.length]);
+        if (moveFrom(fen, await opponentMove(engine, fen, level, { random })).captured === 'q') taken++;
+      }
+      expect(taken, level.name).toBeGreaterThanOrEqual(14);
+    }
   });
 });
