@@ -2142,6 +2142,13 @@ cg-board square.check {
   .stage.review .boardbox {
     width: round(down, min(100vw, 100dvh - 390px), 8px);
   }
+  .method {
+    gap: 4px;
+  }
+  .method span {
+    width: 26px;
+    height: 26px;
+  }
 }
 
 /* phone on its side */

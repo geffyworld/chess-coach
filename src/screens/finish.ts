@@ -4,7 +4,7 @@ import { moveFrom, playUci, say } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
 import { headline, played } from '../coach-card.ts';
 import { preferQueen } from '../coach.ts';
-import { FINISHES, teachingMove, type Finish } from '../finish.ts';
+import { FINISHES, letOut, stepOf, teachingMove, type Finish } from '../finish.ts';
 import { icon } from '../icons.ts';
 import { LEVELS, opponentMove } from '../opponent.ts';
 import { play } from '../sound.ts';
@@ -16,6 +16,10 @@ const TRIED = 12;
 
 const GOAL: Record<Finish['goal'], string> = { mate: 'Give checkmate', promote: 'Turn your pawn into a queen', win: 'Win the game' };
 
+/** With a queen or a rook, checkmate always comes in the same three steps. Two rooks need only their one line. */
+const STEPS = ['Trap him', 'Walk your king up', 'Finish'];
+const hasSteps = (finish: Finish) => finish.id === 'queen' || finish.id === 'rook';
+
 export class FinishScreen implements Screen {
   readonly tab = 'drills';
   readonly title: string;
@@ -26,8 +30,11 @@ export class FinishScreen implements Screen {
   private board: Board | null = null;
   private state: 'mine' | 'theirs' | 'won' | 'drawn' | 'late' = 'mine';
   private warning = '';
+  /** Your last move gave their king room again. */
+  private loose = false;
   private help: { uci: string; reason: string | null } | null = null;
   private helping = false;
+  private step = 0;
   private turnId = 0;
 
   constructor(app: App, finish: Finish) {
@@ -75,6 +82,7 @@ export class FinishScreen implements Screen {
     if (action === 'reload') return location.reload();
     if (action === 'help') return void this.suggest();
     this.warning = '';
+    this.loose = false;
     this.help = null;
     this.app.redraw();
   }
@@ -136,6 +144,7 @@ export class FinishScreen implements Screen {
     if (this.state !== 'mine') return;
     const id = ++this.turnId;
     this.warning = '';
+    const shown = this.help?.uci === uci;
     this.help = null;
     const ahead = new Chess(this.chess.fen());
     playUci(ahead, uci);
@@ -143,6 +152,8 @@ export class FinishScreen implements Screen {
       this.warning = 'Careful, that would be stalemate. They would have no legal move, and the game would be a draw.';
       return this.app.redraw();
     }
+    // The coach never scolds you for its own move.
+    this.loose = !shown && hasSteps(this.finish) && letOut(this.chess, ahead);
     this.push(uci);
     if (this.used === TRIED) store.didFinish(this.finish.id);
     if (this.over()) return;
@@ -205,9 +216,15 @@ export class FinishScreen implements Screen {
     if (state === 'drawn') return `${headline("It's a draw", icon('flag'), 'weak')}<p>${this.chess.isThreefoldRepetition() ? 'The same position came up three times.' : 'The win slipped away.'} Take back and try another way.</p>`;
     if (state === 'late') return `${headline('Out of moves', icon('flag'), 'weak')}<p>You were winning all along. Go again and remember: <b>${finish.line}</b>.</p>`;
     const theirs = this.state === 'mine' ? this.chess.history({ verbose: true }).at(-1) : undefined;
-    return `${headline(GOAL[finish.goal], icon('target'), 'plain', theirs ? played('They', theirs) : 'You are White')}<p class="better">${finish.line}.</p>${
-      this.warning ? `<p class="result no">${this.warning}</p>` : this.help ? `<p class="better"><b>Try:</b> ${say(moveFrom(this.chess.fen(), this.help.uci))}.${this.help.reason ? ` ${this.help.reason}` : ''}</p>` : ''
+    return `${headline(GOAL[finish.goal], icon('target'), 'plain', theirs ? played('They', theirs) : 'You are White')}${hasSteps(finish) ? this.steps() : `<p class="better">${finish.line}.</p>`}${
+      this.warning ? `<p class="result no">${this.warning}</p>` : this.help ? `<p class="better"><b>Try:</b> ${say(moveFrom(this.chess.fen(), this.help.uci))}.${this.help.reason ? ` ${this.help.reason}` : ''}</p>` : this.loose ? '<p class="result no">That let him out. Trap him again.</p>' : ''
     }`;
+  }
+
+  /** On their turn the step stays as it was on yours. */
+  private steps(): string {
+    if (this.state === 'mine') this.step = stepOf(this.finish, this.chess);
+    return `<ol class="method">${STEPS.map((name, i) => `<li ${i === this.step ? 'aria-current="step"' : ''}><span>${i + 1}</span>${name}</li>`).join('')}</ol>`;
   }
 
   private actions(): string {
