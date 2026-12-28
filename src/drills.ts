@@ -12,19 +12,21 @@ export type PuzzleId = [kind: PuzzleKind, index: number];
 export interface Drill {
   name: string;
   habit: HabitId;
+  /** The line to remember. */
+  line: string;
 }
 
 export const DRILLS: Record<DrillId, Drill> = {
-  safe: { name: 'Is it safe?', habit: 'guard' },
-  blunder: { name: 'Safe or not?', habit: 'guard' },
-  threat: { name: "What's the threat?", habit: 'threat' },
-  free: { name: 'Take what is free', habit: 'forcing' },
-  count: { name: 'Count the trade', habit: 'count' },
-  fork: { name: 'Find the fork', habit: 'fork' },
-  pin: { name: 'Spot the pin', habit: 'pin' },
-  mate: { name: 'Checkmate in one', habit: 'forcing' },
-  mixed: { name: 'A bit of everything', habit: 'threat' },
-  mistakes: { name: 'Your own mistakes', habit: 'threat' }
+  safe: { name: 'Is it safe?', habit: 'guard', line: 'Look at every piece before you move' },
+  blunder: { name: 'Safe or not?', habit: 'guard', line: 'Picture their answer first' },
+  threat: { name: "What's the threat?", habit: 'threat', line: 'Every move wants something' },
+  free: { name: 'Take what is free', habit: 'forcing', line: 'If nobody can take back, take it' },
+  count: { name: 'Count the trade', habit: 'count', line: 'Count before you capture' },
+  fork: { name: 'Find the fork', habit: 'fork', line: 'One move, two targets' },
+  pin: { name: 'Spot the pin', habit: 'pin', line: 'Pinned pieces are stuck' },
+  mate: { name: 'Checkmate in one', habit: 'forcing', line: 'Look at every check' },
+  mixed: { name: 'A bit of everything', habit: 'threat', line: 'Threat? Forcing? Safe?' },
+  mistakes: { name: 'Your own mistakes', habit: 'threat', line: 'Ask what their move wants' }
 };
 
 export const DRILL_GROUPS: { name: string; drills: DrillId[] }[] = [
@@ -42,9 +44,9 @@ export interface Puzzle {
   /** The move that led here. */
   last: string;
   options?: string[];
-  /** Squares, moves or the number of the right option. */
   /** A tap question where the right answer may be 'none': show a "Nothing" button that answers 'none'. */
   nothing?: true;
+  /** Squares, moves or the number of the right option. */
   answers: string[];
   /** Drawn from the start. */
   arrow?: string;
@@ -53,11 +55,27 @@ export interface Puzzle {
   /** The position that `solution` belongs to, when it isn't `fen`. */
   after?: string;
   why: string;
+  /** Help after a first wrong answer. */
+  hint: string;
+  /** On a question without a label: what it turned out to be, such as "This was a fork." Any move that `judge` finds best or good is right. */
+  named?: string;
 }
 
 type Row = [fen: string, answer: string, last: string];
 const ROWS = puzzles as unknown as Record<PuzzleKind, Row[]>;
 const KINDS = Object.keys(ROWS) as PuzzleKind[];
+
+/** Help after a first wrong answer. */
+const HINT: Record<PuzzleKind, string> = {
+  safe: 'Check your bigger pieces one by one. What can reach each of them?',
+  threat: 'Look at the piece that just moved. What can it take now?',
+  free: "Find a piece of theirs that no teammate guards, or that is worth more than the piece you take it with.",
+  count: 'You take, they take back. Add up both sides.',
+  fork: 'Try your knights first. Then look for a square that touches two of their pieces.',
+  pin: 'Start at their king and look outwards along each line. Which piece stands in the way of one of yours?',
+  mate: 'Try every check. Which one leaves their king nowhere to go?',
+  blunder: 'Picture the board after your move. What could they take?'
+};
 
 const SAFE_ASK = 'Is one of your pieces in danger? Tap it.';
 
@@ -73,7 +91,7 @@ function taker(fen: string, square: string) {
 
 export function puzzle(kind: PuzzleKind, index: number): Puzzle {
   const [fen, answer, last] = ROWS[kind][index];
-  const base = { fen, last, answers: [answer] };
+  const base = { fen, last, answers: [answer], hint: HINT[kind] };
   if (answer === 'none')
     return { ...base, kind: 'tap', nothing: true, ask: SAFE_ASK, why: 'Nothing is in danger. If they take something, you can take back and lose nothing.' };
   if (kind === 'safe' || kind === 'threat') {
@@ -95,7 +113,7 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
   if (kind === 'blunder') {
     const move = answer.slice(0, 4);
     const ask = 'You want to play this move. Is it safe?';
-    const question = { fen, last, kind: 'choice' as const, ask, options: ['Safe', 'Not safe'], arrow: move };
+    const question = { fen, last, hint: HINT[kind], kind: 'choice' as const, ask, options: ['Safe', 'Not safe'], arrow: move };
     const chess = new Chess(fen);
     playUci(chess, answer.split(/[+-]/)[0]);
     if (answer.endsWith('+')) return { ...question, answers: ['0'], why: 'Safe. If they take something, you can take back and lose nothing.' };
@@ -115,6 +133,7 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
     return {
       fen,
       last,
+      hint: HINT[kind],
       kind: 'choice',
       ask: `Should your ${NAME[move.piece]} take the ${NAME[move.captured!]} on ${move.to}?`,
       options: ['Take it', 'Leave it'],
@@ -153,6 +172,17 @@ const KEPT = CHECKUPS * EACH;
 /** A test on positions that the drills never show, two of each kind. `form` counts up from 0. */
 export const checkup = (form: number): Puzzle[] =>
   [0, 1].flatMap(i => KINDS.map(kind => puzzle(kind, (form % CHECKUPS) * EACH + i)));
+
+/** The first check-up: one easy question of each kind, all from White's side. */
+export const firstCheckup = (): Puzzle[] => KINDS.map(kind => puzzle(kind, 0));
+
+const NAMED: Partial<Record<PuzzleKind, string>> = { free: 'This was a piece you could win.', fork: 'This was a fork.', mate: 'This was checkmate in one.' };
+
+/** The same position without saying what to look for. Only for kinds where the question is "find the move". */
+export function unlabelled(kind: PuzzleKind, puzzle: Puzzle): Puzzle {
+  const named = NAMED[kind];
+  return named ? { ...puzzle, ask: 'Your move. Find the best one.', hint: 'Any check, capture or threat?', named } : puzzle;
+}
 
 /** Fewer pieces are easier to read, and so is seeing the board from White's side. */
 const difficulty = ([fen]: Row) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length + (fen.includes(' b ') ? 3 : 0);

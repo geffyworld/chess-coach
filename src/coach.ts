@@ -15,6 +15,12 @@ export type Grade = 'best' | 'good' | 'weak' | 'bad';
 export const GRADE_NAME: Record<Grade, string> = { best: 'Best move', good: 'Good', weak: 'Could be better', bad: 'Mistake' };
 export const isSlip = (grade: Grade) => grade === 'weak' || grade === 'bad';
 
+/** The move before this one, so that the coach can tell taking back from taking something free. */
+export interface LastMove {
+  uci: string;
+  captured: boolean;
+}
+
 export interface Advice {
   grade: Grade;
   /** Percentage points of winning chance given up. */
@@ -31,6 +37,8 @@ export interface Advice {
   reply: string | null;
   /** Why the better move is good, read off the board. Null when nothing simple explains it. */
   reason: string | null;
+  /** A win you skipped while still doing fine: "Fine, but you could have ..." */
+  fine?: string;
   /** Material this move loses, in pawns. 0 if none. */
   given: number;
   /** The coach should stop the game and offer the move back. */
@@ -52,6 +60,9 @@ export interface Hint {
   reason: string | null;
   /** Squares to ring, such as pieces that haven't moved yet. */
   squares: string[];
+  /** A first clue that says something new without giving the move away, and the squares it is about. */
+  clue: string | null;
+  clueSquares: string[];
 }
 
 const DEPTH = 13;
@@ -179,7 +190,7 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
 }
 
 /** Help before a move: what they threaten, and which habit points to a strong move. */
-export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<Hint> {
+export async function hint(engine: Engine, fen: string, lines: Line[], _last?: LastMove): Promise<Hint> {
   const { line, habit } = teachable(fen, lines);
   const best = moveFrom(fen, line.pv[0]);
   const chess = new Chess(fen);
@@ -191,7 +202,9 @@ export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<
     threatMove: null,
     move: line.pv[0],
     moveText: cap(say(best)),
-    reason: reason && `It ${reason.text}.`
+    reason: reason && `It ${reason.text}.`,
+    clue: null,
+    clueSquares: []
   };
   const flipped = passTurn(fen);
   if (!flipped || new Chess(flipped).isGameOver()) return result;
@@ -213,7 +226,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<
 }
 
 /** Judges a move that has been played from `fen`. `lines` is the study of `fen`. */
-export async function judge(engine: Engine, fen: string, lines: Line[], uci: string): Promise<Advice> {
+export async function judge(engine: Engine, fen: string, lines: Line[], uci: string, _last?: LastMove): Promise<Advice> {
   let mine = lines.find(l => l.pv[0] === uci);
   if (!mine) [mine] = await engine.search(fen, { depth: DEPTH, only: [uci], movetime: LIMIT });
   return explain(fen, lines, mine);
