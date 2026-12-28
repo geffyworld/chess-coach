@@ -1,0 +1,27 @@
+{
+  "name": "chess-coach",
+  "version": "0.1.0",
+  "description": "A private chess coach for new players, judged by Stockfish",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "audit": "node --experimental-strip-types scripts/audit.ts"
+  },
+  "author": "",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@lichess-org/chessground": "^10.1.1",
+    "chess.js": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "stockfish": "^19.0.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
