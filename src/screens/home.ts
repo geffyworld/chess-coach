@@ -53,7 +53,7 @@ export class HomeScreen implements Screen {
           ? `<section class="strongest"><h2>Your strongest habit</h2><div class="habit"><span>${habitIcon(best.id)}</span><div><b>${HABITS[best.id].name}</b>${meter(best.kept, best.total)}</div><strong>${best.kept} of ${best.total}</strong></div></section>`
           : ''
       }</div></div>`;
-    this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!);
+    this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { still: true });
     this.board.set({ fen: chess.fen(), side: game?.me ?? store.settings().color, last: game?.moves.at(-1) });
   }
 }

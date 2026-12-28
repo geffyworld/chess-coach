@@ -29,27 +29,38 @@ export class Board {
   private state: BoardState | null = null;
   private onMove: (uci: string) => void;
 
-  constructor(box: HTMLElement, { onMove = () => {}, onTap }: { onMove?: (uci: string) => void; onTap?: (square: string) => void } = {}) {
+  constructor(box: HTMLElement, { onMove = () => {}, onTap, still = false }: { still?: boolean; onMove?: (uci: string) => void; onTap?: (square: string) => void } = {}) {
     this.onMove = onMove;
     box.innerHTML = '<div class="board"></div><div class="promo" hidden></div>';
     this.promo = box.querySelector<HTMLElement>('.promo')!;
     const surface = box.querySelector<HTMLElement>('.board')!;
     this.ground = Chessground(surface, {
+      viewOnly: still,
       highlight: { lastMove: true, check: true },
-      animation: { duration: 220 },
+      animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220 },
       premovable: { enabled: false },
       drawable: { enabled: false },
       movable: { showDests: true, events: { after: (from, to) => this.moved(from, to) } }
     });
     if (onTap)
-      surface.addEventListener('click', event => {
-        const square = this.ground.getKeyAtDomPos([event.clientX, event.clientY]);
-        if (square) onTap(square);
+    {
+      // Not 'click': chessground cancels the touch on a piece, so touch screens never send one.
+      const at = (event: PointerEvent) => this.ground.getKeyAtDomPos([event.clientX, event.clientY]);
+      let from: string | undefined;
+      surface.addEventListener('pointerdown', event => (from = at(event)));
+      surface.addEventListener('pointercancel', () => (from = undefined));
+      surface.addEventListener('pointerup', event => {
+        if (from && at(event) === from) onTap(from);
+        from = undefined;
       });
+    }
   }
 
   set(state: BoardState): void {
+    // A late hint must not take away the choice of what a pawn turns into.
+    const choosing = !this.promo.hidden && state.open && state.fen === this.state?.fen;
     this.state = state;
+    if (choosing) return;
     this.promo.hidden = true;
     const chess = new Chess(state.fen);
     const color = chess.turn() === 'w' ? 'white' : 'black';
@@ -80,12 +91,13 @@ export class Board {
     if (!promotes) return this.onMove(from + to);
     this.promo.innerHTML = `<p>Turn your pawn into</p>${(['q', 'n', 'r', 'b'] as PieceSymbol[])
       .map(p => `<button class="btn ${p === 'q' ? 'main' : 'plain'}" data-piece="${p}">${cap(NAME[p])}</button>`)
-      .join('')}`;
+      .join('')}<button class="btn plain" data-piece="">Cancel</button>`;
     this.promo.hidden = false;
     this.promo.onclick = event => {
       const piece = (event.target as HTMLElement).closest<HTMLElement>('[data-piece]')?.dataset.piece;
-      if (!piece) return;
+      if (piece === undefined) return;
       this.promo.hidden = true;
+      if (!piece) return this.set(this.state!);
       this.onMove(from + to + piece);
     };
   }

@@ -1,5 +1,7 @@
 /* Everything is saved on this device only. */
-import type { Color } from 'chess.js';
+import { Chess, type Color } from 'chess.js';
+import { playUci } from './board-facts.ts';
+import { LEVELS } from './opponent.ts';
 import type { Advice } from './coach.ts';
 import type { DrillId } from './drills.ts';
 import type { HabitId } from './habits.ts';
@@ -74,17 +76,21 @@ export const RETURN_AFTER = [1, 3, 7];
 
 function load<T>(key: string, fallback: T): T {
   try {
-    return (JSON.parse(localStorage.getItem(PREFIX + key) ?? 'null') as T | null) ?? fallback;
+    const value = JSON.parse(localStorage.getItem(PREFIX + key) ?? 'null') as T | null;
+    // Damaged data counts as no data: a list must be a list, and the rest must be objects.
+    return value && typeof value === 'object' && (fallback === null || Array.isArray(value) === Array.isArray(fallback)) ? value : fallback;
   } catch {
     return fallback;
   }
 }
 
-function save(key: string, value: unknown): void {
+function save(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    return true;
   } catch {
     // Private browsing or full storage: the app still works, it just doesn't remember.
+    return false;
   }
 }
 
@@ -106,11 +112,20 @@ function oldTally(): Habits {
 export const store = {
   game(): SavedGame | null {
     const game = load<SavedGame | null>('game', null);
-    return game && { ...game, notes: game.notes ?? [] };
+    try {
+      const chess = new Chess();
+      for (const uci of game!.moves) playUci(chess, uci);
+      return LEVELS[game!.level] ? { ...game!, notes: game!.notes ?? [] } : null;
+    } catch {
+      return null;
+    }
   },
   saveGame: (game: SavedGame | null) => save('game', game),
 
-  settings: (): Settings => ({ name: '', color: 'w', level: 0, mode: 'guide', ...load<Partial<Settings>>('settings', {}) }),
+  settings(): Settings {
+    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', ...load<Partial<Settings>>('settings', {}) };
+    return LEVELS[settings.level] ? settings : { ...settings, level: 0 };
+  },
   saveSettings: (settings: Settings) => save('settings', settings),
 
   habits: () => load<Habits | null>('recent-habits', null) ?? oldTally(),
@@ -169,7 +184,7 @@ export const store = {
   backup(): string {
     const data: Record<string, unknown> = {};
     for (const key of Object.keys(localStorage))
-      if (key.startsWith(PREFIX)) data[key.slice(PREFIX.length)] = JSON.parse(localStorage.getItem(key)!);
+      if (key.startsWith(PREFIX)) data[key.slice(PREFIX.length)] = load<unknown>(key.slice(PREFIX.length), null);
     return JSON.stringify({ app: 'chess-coach', version: 1, saved: new Date().toISOString(), data });
   },
   /** False if the file isn't a backup from this app. */
@@ -177,9 +192,12 @@ export const store = {
     try {
       const file = JSON.parse(text);
       if (file?.app !== 'chess-coach' || typeof file.data !== 'object' || !file.data) return false;
+      const old = Object.entries(localStorage).filter(([key]) => key.startsWith(PREFIX));
       store.erase();
-      for (const [key, value] of Object.entries(file.data)) save(key, value);
-      return true;
+      if (Object.entries(file.data).every(([key, value]) => save(key, value))) return true;
+      store.erase();
+      for (const [key, value] of old) localStorage.setItem(key, value);
+      return false;
     } catch {
       return false;
     }

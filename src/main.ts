@@ -48,6 +48,9 @@ const app: App = {
 void app.engine.ready().then(() => {
   app.engineState = 'ready';
   app.redraw();
+}).catch(() => {
+  app.engineState = 'broken';
+  app.redraw();
 });
 
 function find(name: string, id: string): Screen | null {

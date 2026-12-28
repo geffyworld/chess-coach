@@ -38,7 +38,7 @@ async function page(request) {
   const saved = await caches.match('./', { ignoreVary: true });
   if (!saved) return fetch(request);
   const late = new Promise(resolve => setTimeout(() => resolve(saved), 3000));
-  return Promise.race([fetch(request).catch(() => saved), late]);
+  return Promise.race([fetch(request).then(answer => (answer.ok ? answer : saved), () => saved), late]);
 }
 
 async function file(request) {

@@ -44,6 +44,13 @@ export class Game {
   }
 
   start(): void {
+    // You left while the coach was offering to take a mistake back.
+    const last = this.noteAt(this.saved.moves.length - 1);
+    if (last && this.saved.mode !== 'own' && isSlip(last.advice.grade) && !this.chess.isGameOver()) {
+      this.advice = last.advice;
+      this.phase = 'paused';
+      return;
+    }
     void this.nextTurn();
   }
 
@@ -58,6 +65,7 @@ export class Game {
 
   /** Ends the game now. Your moves are still kept for review. */
   end(): void {
+    if (this.phase === 'over') return;
     this.turnId++;
     this.finish('stopped');
   }
@@ -117,7 +125,7 @@ export class Game {
   private finish(result: Result): void {
     const { me, level, mode, moves, notes } = this.saved;
     const kept = notes.filter(n => !n.undone);
-    const key = keyMoments(notes);
+    const key = kept.length ? keyMoments(notes) : [];
     this.phase = 'over';
     this.finished = {
       id: new Date().toISOString(),

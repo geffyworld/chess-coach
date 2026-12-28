@@ -20,9 +20,13 @@ export interface SearchOptions {
 export interface Transport {
   send(command: string): void;
   onLine(listener: (line: string) => void): void;
+  close?(): void;
 }
 
 const MATE_CP = 100000;
+/** Seconds without an answer. No search is allowed more than two. */
+const QUIET_LIMIT = 8;
+const LOAD_LIMIT = 45;
 
 /** Chance of winning from 0 to 100, using the curve Lichess publishes for its accuracy scores. */
 export function winChance(line: Pick<Line, 'cp' | 'mate'>): number {
@@ -43,14 +47,22 @@ export function parseInfo(text: string): { index: number; line: Line } | null {
 }
 
 export class Engine {
-  private transport: Transport;
+  private transport!: Transport;
+  private open: () => Transport;
   private listener: ((line: string) => void) | null = null;
   private queue: Promise<unknown>;
 
-  constructor(transport: Transport) {
-    this.transport = transport;
-    transport.onLine(line => this.listener?.(line));
-    this.queue = this.exchange(['uci'], line => line === 'uciok');
+  constructor(open: Transport | (() => Transport)) {
+    this.open = typeof open === 'function' ? open : () => open;
+    this.queue = this.start();
+    this.queue.catch(() => undefined);
+  }
+
+  private start(): Promise<void> {
+    this.transport?.close?.();
+    this.transport = this.open();
+    this.transport.onLine(line => this.listener?.(line));
+    return this.exchange(['uci'], line => line === 'uciok', LOAD_LIMIT);
   }
 
   /** Finishes when Stockfish has loaded. */
@@ -61,15 +73,24 @@ export class Engine {
   /** Best lines first. Empty only if the side to move has no legal moves. */
   search(fen: string, { depth, lines = 1, only, movetime }: SearchOptions): Promise<Line[]> {
     return this.enqueue(async () => {
-      const found = new Map<number, Line>();
+      let found = new Map<number, Line>();
       const go = [`go depth ${depth}`];
       if (movetime) go.push(`movetime ${movetime}`);
       if (only) go.push(`searchmoves ${only.join(' ')}`); // must come last
-      await this.exchange([`setoption name MultiPV value ${lines}`, `position fen ${fen}`, go.join(' ')], text => {
-        const info = parseInfo(text);
-        if (info) found.set(info.index, info.line);
-        return text.startsWith('bestmove');
-      });
+      const run = () =>
+        this.exchange([`setoption name MultiPV value ${lines}`, `position fen ${fen}`, go.join(' ')], text => {
+          const info = parseInfo(text);
+          if (info) found.set(info.index, info.line);
+          return text.startsWith('bestmove');
+        });
+      try {
+        await run();
+      } catch {
+        // Stockfish went quiet, for example because iPadOS stopped it. Start a new one and ask again.
+        await this.start();
+        found = new Map();
+        await run();
+      }
       return [...found.values()].sort((a, b) => b.cp - a.cp);
     });
   }
@@ -80,10 +101,19 @@ export class Engine {
     return result;
   }
 
-  private exchange(commands: string[], isLast: (line: string) => boolean): Promise<void> {
-    return new Promise(resolve => {
+  private exchange(commands: string[], isLast: (line: string) => boolean, limit = QUIET_LIMIT): Promise<void> {
+    return new Promise((resolve, reject) => {
+      // Counts seconds that really ran, so time spent in the background doesn't add up.
+      let quiet = 0;
+      const clock = setInterval(() => {
+        if (++quiet < limit) return;
+        clearInterval(clock);
+        this.listener = null;
+        reject(new Error('Stockfish does not answer'));
+      }, 1000);
       this.listener = line => {
         if (!isLast(line)) return;
+        clearInterval(clock);
         this.listener = null;
         resolve();
       };
@@ -93,12 +123,15 @@ export class Engine {
 }
 
 export function browserEngine(onError: () => void): Engine {
-  const worker = new Worker(new URL('engine/stockfish-19-lite-single.js', document.baseURI));
-  worker.onerror = onError;
-  return new Engine({
-    send: command => worker.postMessage(command),
-    onLine: listener => {
-      worker.onmessage = event => String(event.data).split('\n').forEach(listener);
-    }
+  return new Engine(() => {
+    const worker = new Worker(new URL('engine/stockfish-19-lite-single.js', document.baseURI));
+    worker.onerror = onError;
+    return {
+      send: command => worker.postMessage(command),
+      onLine: listener => {
+        worker.onmessage = event => String(event.data).split('\n').forEach(listener);
+      },
+      close: () => worker.terminate()
+    };
   });
 }

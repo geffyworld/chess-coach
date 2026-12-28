@@ -75,6 +75,7 @@ export class PlayScreen implements Screen {
     }
     const { game } = this;
     if (game.phase !== 'mine') this.asked = false;
+    if (game.phase === 'over') this.ending = false;
     const { moves, mode, level, me } = game.saved;
     const own = mode === 'own' && game.phase !== 'over';
     put(root, '.coach', this.coach());
