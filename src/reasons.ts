@@ -150,11 +150,21 @@ function offers(chess: Chess, position: Chess, move: Move): PieceSymbol | null {
   return facing ? move.piece : null;
 }
 
+/** A pawn of the side to move can become a queen at once without being taken. */
+const queens = (chess: Chess): boolean =>
+  chess.moves({ verbose: true }).some(m => {
+    if (m.promotion !== 'q') return false;
+    chess.move(m.san);
+    const safe = !captureGain(chess, m.to);
+    chess.undo();
+    return safe;
+  });
+
 /** The same reason told about the other side. */
 export const theirReason = ({ text }: Reason): string =>
   text
     .replace(/, which helps.*/, '')
-    .replace(/\b(their|your|you are|you come|helps you|they must)\b/g, m => ({ their: 'your', your: 'their', 'you are': 'they are', 'you come': 'they come', 'helps you': 'helps them', 'they must': 'you must' })[m]!);
+    .replace(/\b(their|your|you are|you come|you lose|helps you|they must)\b/g, m => ({ their: 'your', your: 'their', 'you are': 'they are', 'you come': 'they come', 'you lose': 'they lose', 'helps you': 'helps them', 'they must': 'you must' })[m]!);
 
 export function reasonFor(fen: string, uci: string, winning = false, last?: LastMove): Reason | null {
   const chess = new Chess(fen);
@@ -179,6 +189,7 @@ export function reasonFor(fen: string, uci: string, winning = false, last?: Last
   }
   const flipped = passTurn(fen);
   if (flipped && hasMate(flipped) && !position.isCheck() && !hasMate(position.fen())) return say('stop', 'stops their checkmate');
+  if (flipped && !position.isCheck() && queens(new Chess(flipped)) && !queens(position)) return say('stop', 'stops their pawn from becoming a queen');
   const rescue = saved(fen, move);
   if (rescue) return say('save', howSaved(fen, move, rescue.from));
   if (move.isKingsideCastle() || move.isQueensideCastle()) return say('castle', 'tucks your king away and brings a rook into the game');

@@ -71,7 +71,7 @@ const HINT: Record<PuzzleKind, string> = {
   threat: 'Look at the piece that just moved. What can it take now?',
   free: "Find a piece of theirs that no teammate guards, or that is worth more than the piece you take it with.",
   count: 'You take, they take back. Add up both sides.',
-  fork: 'Try your knights first. Then look for a square that touches two of their pieces.',
+  fork: 'Look for a square that touches two of their pieces.',
   pin: 'Start at their king and look outwards along each line. Which piece stands in the way of one of yours?',
   mate: 'Try every check. Which one leaves their king nowhere to go?',
   blunder: 'Picture the board after your move. What could they take?'
@@ -164,14 +164,10 @@ export const puzzleCount = (kind: PuzzleKind) => ROWS[kind].length;
 export const PUZZLE_KINDS = KINDS;
 
 /** How many check-ups there are before positions repeat. */
-export const CHECKUPS = 3;
+export const CHECKUPS = 6;
 const EACH = 2;
-/** The first positions of every kind are kept for check-ups. */
-const KEPT = CHECKUPS * EACH;
-
-/** A test on positions that the drills never show, two of each kind. `form` counts up from 0. */
-export const checkup = (form: number): Puzzle[] =>
-  [0, 1].flatMap(i => KINDS.map(kind => puzzle(kind, (form % CHECKUPS) * EACH + i)));
+/** The first positions of every kind are kept for the first three check-ups. */
+const KEPT = 6;
 
 const NAMED: Partial<Record<PuzzleKind, string>> = { free: 'This was a piece you could win.', fork: 'This was a fork.', mate: 'This was checkmate in one.' };
 
@@ -197,12 +193,30 @@ const FIRST = Object.fromEntries(
 /** The first check-up: one easy question of each kind, all from White's side. */
 export const firstCheckup = (): Puzzle[] => KINDS.map(kind => puzzle(kind, FIRST[kind]));
 
+/** The positions kept for check-ups. The later three mirror the first three: for each position another one with the same kind of answer that is just as hard. */
+const RESERVED = Object.fromEntries(
+  KINDS.map(kind => {
+    const rows = ROWS[kind];
+    const kept = Array.from({ length: KEPT }, (_, i) => i);
+    for (let i = 0; kept.length < CHECKUPS * EACH; i++) {
+      const gap = (j: number) => Math.abs(difficulty(rows[j]) - difficulty(rows[i]));
+      const twins = rows.map((_, j) => j).filter(j => j !== FIRST[kind] && !kept.includes(j) && flavour(kind, rows[j]) === flavour(kind, rows[i]));
+      kept.push(twins.reduce((a, b) => (gap(b) < gap(a) ? b : a)));
+    }
+    return [kind, kept];
+  })
+) as Record<PuzzleKind, number[]>;
+
+/** A test on positions that the drills never show, two of each kind. `form` counts up from 0. */
+export const checkup = (form: number): Puzzle[] =>
+  [0, 1].flatMap(i => KINDS.map(kind => puzzle(kind, RESERVED[kind][(form % CHECKUPS) * EACH + i])));
+
 /** Every position of a kind except the check-ups, easiest first and with the different answers spread evenly. */
 const LADDER = Object.fromEntries(
   KINDS.map(kind => {
     const groups = new Map<string, number[]>();
     ROWS[kind].forEach((row, i) => {
-      if (i >= KEPT && i !== FIRST[kind]) groups.set(flavour(kind, row), [...(groups.get(flavour(kind, row)) ?? []), i]);
+      if (!RESERVED[kind].includes(i) && i !== FIRST[kind]) groups.set(flavour(kind, row), [...(groups.get(flavour(kind, row)) ?? []), i]);
     });
     const placed = [...groups.values()].flatMap(list =>
       list.sort((a, b) => difficulty(ROWS[kind][a]) - difficulty(ROWS[kind][b])).map((i, at) => ({ i, at: (at + 0.5) / list.length }))
