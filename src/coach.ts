@@ -25,15 +25,29 @@ export interface Advice {
   betterMove: string | null;
   /** Their strongest answer, when it is what makes the move bad. */
   reply: string | null;
+  /** Why the better move is good, read off the board. Null when nothing simple explains it. */
+  reason: string | null;
+  /** Material this move loses, in pawns. 0 if none. */
+  given: number;
+  /** The coach should stop the game and offer the move back. */
+  pause: boolean;
+  /** Habits this move really tested, and whether you kept them. */
+  chance: Partial<Record<HabitId, boolean>>;
 }
 
 export interface Hint {
   habit: HabitId | null;
+  /** What to ask yourself here. Always true for this position. */
+  title: string;
   /** What they threaten, if Stockfish confirms it. */
   threat: string | null;
   threatMove: string | null;
   move: string;
   moveText: string;
+  /** Why the suggested move is good, read off the board. */
+  reason: string | null;
+  /** Squares to ring, such as pieces that haven't moved yet. */
+  squares: string[];
 }
 
 const DEPTH = 13;
@@ -114,7 +128,7 @@ export function teachable(fen: string, lines: Line[]): { line: Line; habit: Habi
 /** Help before a move: what they threaten, and which habit points to a strong move. */
 export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<Hint> {
   const { line, habit } = teachable(fen, lines);
-  const result: Hint = { habit, threat: null, threatMove: null, move: line.pv[0], moveText: cap(say(moveFrom(fen, line.pv[0]))) };
+  const result: Hint = { habit, title: 'Threat? Forcing? Safe?', reason: null, squares: [], threat: null, threatMove: null, move: line.pv[0], moveText: cap(say(moveFrom(fen, line.pv[0]))) };
   const flipped = passTurn(fen);
   if (!flipped || new Chess(flipped).isGameOver()) return result;
   // Let them move twice in a row: Stockfish's favourite move is what they are threatening.
@@ -153,7 +167,11 @@ export function explain(fen: string, lines: Line[], mine: Line): Advice {
     why: '',
     better: cap(say(betterMove)),
     betterMove: pick.line.pv[0],
-    reply: null
+    reply: null,
+    reason: null,
+    given: 0,
+    pause: isSlip(gradeOf(loss)),
+    chance: {}
   };
   const tell = (habit: HabitId | null, why: string, reply: string | null = null): Advice => ({ ...advice, habit, why, reply });
   const instead = (line: Line, habit: HabitId, why: string): Advice => ({

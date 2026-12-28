@@ -1,5 +1,7 @@
 /* The twelve lessons. Every position and answer here is checked against the rules and Stockfish by test/lessons.test.ts. */
 
+import type { DrillId } from './drills.ts';
+
 export interface Show {
   kind: 'show';
   text: string;
@@ -18,6 +20,8 @@ export interface Choice {
   options: string[];
   answer: number;
   why: string;
+  /** Help after a wrong answer. */
+  hint?: string;
 }
 export interface Tap {
   kind: 'tap';
@@ -26,6 +30,8 @@ export interface Tap {
   view?: 'b';
   answers: string[];
   why: string;
+  /** Help after a wrong answer. */
+  hint?: string;
 }
 export interface MoveTask {
   kind: 'move';
@@ -34,6 +40,8 @@ export interface MoveTask {
   view?: 'b';
   answers: string[];
   why: string;
+  /** Help after a wrong answer. */
+  hint?: string;
 }
 export type Step = Show | Choice | Tap | MoveTask;
 
@@ -42,6 +50,8 @@ export interface Lesson {
   name: string;
   /** The line to remember. */
   line: string;
+  /** The drill that practises it. */
+  drill?: DrillId;
   steps: Step[];
 }
 

@@ -4,8 +4,10 @@ import puzzles from './puzzles.json' with { type: 'json' };
 import { NAME, VALUE, captureGain, forkTargets, gainOf, moveFrom, passTurn, playUci, say } from './board-facts.ts';
 import type { HabitId } from './habits.ts';
 
-export type DrillId = 'safe' | 'threat' | 'free' | 'count' | 'fork' | 'pin' | 'mate' | 'mixed' | 'mistakes';
-type PuzzleKind = Exclude<DrillId, 'mixed' | 'mistakes'>;
+export type DrillId = 'safe' | 'threat' | 'free' | 'count' | 'fork' | 'pin' | 'mate' | 'mixed' | 'mistakes' | 'blunder';
+export type PuzzleKind = Exclude<DrillId, 'mixed' | 'mistakes'>;
+/** Where a puzzle lives in puzzles.json. Devices save these, so only ever add rows at the end. */
+export type PuzzleId = [kind: PuzzleKind, index: number];
 
 export interface Drill {
   name: string;
@@ -14,6 +16,7 @@ export interface Drill {
 
 export const DRILLS: Record<DrillId, Drill> = {
   safe: { name: 'Is it safe?', habit: 'guard' },
+  blunder: { name: 'Safe or not?', habit: 'guard' },
   threat: { name: "What's the threat?", habit: 'threat' },
   free: { name: 'Take what is free', habit: 'forcing' },
   count: { name: 'Count the trade', habit: 'count' },
@@ -25,7 +28,7 @@ export const DRILLS: Record<DrillId, Drill> = {
 };
 
 export const DRILL_GROUPS: { name: string; drills: DrillId[] }[] = [
-  { name: 'Stay safe', drills: ['safe', 'threat', 'count'] },
+  { name: 'Stay safe', drills: ['blunder', 'safe', 'threat', 'count'] },
   { name: 'Win something', drills: ['free', 'fork', 'pin', 'mate'] },
   { name: 'Mix it up', drills: ['mixed', 'mistakes'] }
 ];
@@ -40,6 +43,8 @@ export interface Puzzle {
   last: string;
   options?: string[];
   /** Squares, moves or the number of the right option. */
+  /** A tap question where the right answer may be 'none': show a "Nothing" button that answers 'none'. */
+  nothing?: boolean;
   answers: string[];
   /** Drawn from the start. */
   arrow?: string;
@@ -80,6 +85,10 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
     const name = NAME[chess.get(answer as Square)!.type];
     return { ...base, kind: 'tap', ask: "Tap their piece that is stuck in front of its king.", why: `That ${name} is pinned. If it leaves the line, their king is in check.` };
   }
+  if (kind === 'blunder') {
+    const good = answer.endsWith('+');
+    return { fen, last, kind: 'choice', ask: 'You want to play this. Is it safe?', options: ['Safe', 'Not safe'], answers: [good ? '0' : '1'], arrow: answer.slice(0, 4), why: '' };
+  }
   if (kind === 'count') {
     const uci = answer.slice(0, -1);
     const good = answer.endsWith('+');
@@ -114,6 +123,13 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
   };
 }
 
+export const puzzleAt = puzzle;
+
+/** How many check-ups there are before positions repeat. */
+export const CHECKUPS = 3;
+/** A test on positions that the drills never show. `form` counts up from 0. */
+export const checkup = (form: number): Puzzle[] => KINDS.flatMap(kind => [0, 1].map(i => puzzle(kind, puzzleCount(kind) - 1 - i - 2 * (form % CHECKUPS))));
+
 export const puzzleCount = (kind: PuzzleKind) => ROWS[kind].length;
 export const PUZZLE_KINDS = KINDS;
 
@@ -122,7 +138,7 @@ export function round(
   id: Exclude<DrillId, 'mistakes'>,
   seen: number[],
   random: () => number = Math.random
-): { puzzles: Puzzle[]; seen: number[] } {
+): { puzzles: Puzzle[]; ids: PuzzleId[]; seen: number[] } {
   const all = id === 'mixed' ? KINDS.flatMap(kind => ROWS[kind].map((_, i) => [kind, i] as const)) : ROWS[id].map((_, i) => [id, i] as const);
   const shuffle = (list: number[]) => list.map(i => [random(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const fresh = shuffle(all.map((_, i) => i).filter(i => !seen.includes(i)));
@@ -136,6 +152,7 @@ export function round(
   picked = picked.slice(0, ROUND);
   return {
     puzzles: picked.map(i => puzzle(all[i][0], all[i][1])),
+    ids: picked.map(i => [...all[i]]),
     seen: again.length ? picked : [...seen, ...picked]
   };
 }
