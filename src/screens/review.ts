@@ -4,7 +4,7 @@ import { moveFrom, playUci, say } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
 import { adviceCard, followMoves, headline, mark, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
-import { Exercise, mistakeTask } from '../exercise.ts';
+import { Exercise, STOPPED, mistakeTask } from '../exercise.ts';
 import { HABITS, type HabitId } from '../habits.ts';
 import { icon } from '../icons.ts';
 import { store, type FinishedGame, type Note } from '../store.ts';
@@ -76,7 +76,8 @@ export class ReviewScreen implements Screen {
   private finish(): void {
     store.fixGame(this.game.id, this.trials.filter(t => t?.clean).length);
     const habit = this.lesson();
-    if (habit) store.saveFocus(habit);
+    // Looking back at an old game doesn't change what to work on now.
+    if (habit && store.games()[0]?.id === this.game.id) store.saveFocus(habit);
   }
 
   /** The habit that slipped most in this game. */
@@ -166,6 +167,7 @@ export class ReviewScreen implements Screen {
     if (!trial) return adviceCard(note.advice, true, under);
     if (trial.state === 'right') return `${headline('You fixed it', icon('check'), 'good', under)}<p>${trial.why}</p><p>${note.advice.why}</p>`;
     if (trial.done) return adviceCard(note.advice, true, under);
+    if (trial.state === 'failed') return STOPPED;
     if (trial.state === 'checking') return `${headline('Find a better move', icon('target'), 'plain', under)}<p class="thinking">Checking your move</p>`;
     const again = trial.state === 'wrong' ? `<p class="better"><b>Not that one.</b> ${trial.why}</p>` : '';
     return `${headline('Find a better move', icon('target'), 'plain', under)}${again || (note.advice.reply ? `<p>${note.advice.why}</p>` : '')}`;
@@ -193,6 +195,7 @@ export class ReviewScreen implements Screen {
       const habit = this.lesson();
       return link('new', 'New game', habit ? 'plain' : 'main', 'play') + (habit ? link(`drill/${HABITS[habit].drill}`, 'Practise this', 'main', 'target') : '');
     }
+    if (trial?.state === 'failed') return button('reload-app', 'Reload', 'main', { icon: 'again' });
     if (trial && !trial.done) return button('show', 'Show me', 'plain', { icon: 'eye' });
     return button('next', at + 1 < game.key.length ? 'Next moment' : 'What to remember', 'main', { icon: 'forward' });
   }

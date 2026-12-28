@@ -51,6 +51,9 @@ export class Engine {
   private open: () => Transport;
   private listener: ((line: string) => void) | null = null;
   private queue: Promise<unknown>;
+  /** Goes up when you leave a screen. */
+  private era = 0;
+  private searching = false;
 
   constructor(open: Transport | (() => Transport)) {
     this.open = typeof open === 'function' ? open : () => open;
@@ -72,7 +75,8 @@ export class Engine {
 
   /** Best lines first. Empty only if the side to move has no legal moves. */
   search(fen: string, { depth, lines = 1, only, movetime }: SearchOptions): Promise<Line[]> {
-    return this.enqueue(async () => {
+    const { era } = this;
+    return this.wanted(era, async () => {
       let found = new Map<number, Line>();
       const go = [`go depth ${depth}`];
       if (movetime) go.push(`movetime ${movetime}`);
@@ -83,15 +87,39 @@ export class Engine {
           if (info) found.set(info.index, info.line);
           return text.startsWith('bestmove');
         });
+      this.searching = true;
       try {
         await run();
-      } catch {
+      } catch (error) {
+        if (era !== this.era) throw error;
         // Stockfish went quiet, for example because iPadOS stopped it. Start a new one and ask again.
         await this.start();
         found = new Map();
         await run();
+      } finally {
+        this.searching = false;
       }
       return [...found.values()].sort((a, b) => b.cp - a.cp);
+    });
+  }
+
+  /** Drops every search asked for so far. Their promises never settle, so nothing late reaches a screen that is gone. */
+  leave(): void {
+    this.era++;
+    if (this.searching) this.transport.send('stop');
+  }
+
+  private wanted<T>(era: number, job: () => Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      this.enqueue(async () => {
+        if (era !== this.era) return;
+        try {
+          const result = await job();
+          if (era === this.era) resolve(result);
+        } catch (error) {
+          if (era === this.era) reject(error);
+        }
+      }).catch(() => undefined);
     });
   }
 

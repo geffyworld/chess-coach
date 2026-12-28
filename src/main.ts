@@ -120,8 +120,18 @@ function show(): void {
 /** The day the screen was opened, so that an app left open overnight starts a new day. */
 let opened = day();
 let first = true;
+/** A newer version has been saved. The app moves to it the next time you go Home. */
+let updated = false;
+
+/** The last tap on a button or a link, so that a double tap doesn't press what just took its place. */
+let tapped = { at: -Infinity, x: 0, y: 0 };
+const DOUBLE = 350;
+/** Buttons that people tap quickly on purpose. */
+const QUICK = ['look', 'moment', 'answer'];
 
 function open(): void {
+  // The last screen no longer needs the searches it asked for.
+  app.engine.leave();
   const [name = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/');
   const next = find(name, decodeURIComponent(id));
   if (!next) return location.replace(`#/${INSTEAD[name] ?? ''}`);
@@ -139,12 +149,20 @@ function open(): void {
   }
   show();
   scrollTo(0, 0);
+  if (updated && next.tab === 'home') return location.reload();
   if (!first) root.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
   first = false;
 }
 
 shell.addEventListener('click', event => {
   const target = event.target as HTMLElement;
+  const control = target.closest<HTMLElement>('[data-act], a[href^="#/"]');
+  // Clicks from a keyboard or a screen reader have no count.
+  if (control && event.detail && !QUICK.includes(control.dataset.act ?? '')) {
+    const again = event.timeStamp - tapped.at < DOUBLE && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) < 30;
+    tapped = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (again) return event.preventDefault();
+  }
   // Tapping the page you are on opens it afresh.
   const a = target.closest<HTMLAnchorElement>('a[href^="#/"]');
   if (a && a.hash === (location.hash || '#/')) {
@@ -155,8 +173,8 @@ shell.addEventListener('click', event => {
   if (button?.dataset.act === 'reload-app') location.reload();
   else if (button) screen?.act?.(button.dataset.act!, button.dataset.value ?? '');
 });
-addEventListener('pointerdown', unlockSound);
-addEventListener('keydown', unlockSound);
+// A finger only counts as a touch that allows sound once it lifts. A mouse or a key counts at once.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlockSound);
 addEventListener('hashchange', open);
 document.addEventListener('visibilitychange', () => {
   const list = screen && ['home', 'drills', 'progress'].includes(screen.tab) && root.querySelector('.page');
@@ -167,4 +185,17 @@ whenFull(() => {
 });
 open();
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const { serviceWorker } = navigator;
+  const before = !!serviceWorker.controller;
+  serviceWorker.addEventListener('controllerchange', () => (updated = before));
+  void serviceWorker
+    .register('./sw.js')
+    .then(saved =>
+      // A Home Screen app can stay open for weeks, so it looks for a new version whenever you come back.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void saved?.update().catch(() => undefined);
+      })
+    )
+    .catch(() => undefined);
+}

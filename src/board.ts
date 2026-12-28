@@ -172,6 +172,7 @@ export class Board {
       const piece = target.closest<HTMLElement>('[data-piece]')?.dataset.piece;
       if (piece) {
         this.promo.hidden = true;
+        this.box.focus({ preventScroll: true });
         this.onMove(from + to + piece);
       } else if (!target.closest('[role=dialog]')) this.cancel();
     };

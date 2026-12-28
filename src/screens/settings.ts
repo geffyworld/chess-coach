@@ -84,6 +84,8 @@ export class SettingsScreen implements Screen {
       };
       this.picker = picker;
     }
+    const box = root.querySelector<HTMLInputElement>('#name')!;
+    if (document.activeElement !== box) box.value = name;
     put(root, '.said', this.message ? `<p class="notice">${this.message}</p>` : '');
     put(
       root,

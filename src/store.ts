@@ -2,7 +2,7 @@
 import { Chess, type Color } from 'chess.js';
 import { playUci } from './board-facts.ts';
 import type { Advice } from './coach.ts';
-import { puzzleAt, puzzleCount, PUZZLE_KINDS, type DrillId, type PuzzleId, type PuzzleKind } from './drills.ts';
+import { DRILLS, puzzleAt, puzzleCount, PUZZLE_KINDS, type DrillId, type PuzzleId, type PuzzleKind } from './drills.ts';
 import { HABITS, type HabitId } from './habits.ts';
 import { LESSONS } from './lessons.ts';
 import { LEVELS } from './opponent.ts';
@@ -131,7 +131,7 @@ export const MOVES_A_DAY = 12;
 const SHAPE: Record<string, 'list' | 'object' | 'number'> = {
   version: 'number', game: 'object', settings: 'object', skills: 'object', games: 'list', played: 'number', lessons: 'list',
   'lesson-misses': 'list', drills: 'object', seen: 'object', misses: 'list', mistakes: 'list', learned: 'number', checkups: 'list',
-  finishes: 'object', today: 'object', days: 'list', focus: 'object', offers: 'object', 'focus-run': 'object',
+  finishes: 'object', finishing: 'object', today: 'object', days: 'list', focus: 'object', offers: 'object', 'focus-run': 'object',
   // From the first version.
   habits: 'object', 'recent-habits': 'object'
 };
@@ -218,7 +218,7 @@ export const store = {
 
   skills(): Skills {
     const skills = load<Skills>('skills', {});
-    return Object.fromEntries(Object.entries(skills).filter(([id, tries]) => id in HABITS && Array.isArray(tries)));
+    return Object.fromEntries(Object.entries(skills).filter(([id, tries]) => id in HABITS && Array.isArray(tries) && tries.every(t => typeof t?.ok === 'boolean')));
   },
   record(habit: HabitId, ok: boolean) {
     const skills = store.skills();
@@ -319,6 +319,16 @@ export const store = {
     save('finishes', { ...finishes, [id]: Math.min(moves, finishes[id] ?? Infinity) });
   },
 
+  /** Won positions you left halfway: the moves so far. */
+  finishing(id: string): string[] {
+    const moves = load<Record<string, string[]>>('finishing', {})[id];
+    return Array.isArray(moves) ? moves : [];
+  },
+  saveFinishing(id: string, moves: string[]) {
+    const { [id]: _, ...rest } = load<Record<string, string[]>>('finishing', {});
+    save('finishing', moves.length ? { ...rest, [id]: moves } : rest);
+  },
+
   /** The habit to work on, taken from your last game. */
   focus(): HabitId | null {
     const { habit } = load<{ habit?: HabitId }>('focus', {});
@@ -339,7 +349,7 @@ export const store = {
   today(): Today {
     const today = load<Today | null>('today', null);
     if (today?.day !== day()) return { day: day() };
-    return { ...today, lesson: LESSONS.some(l => l.id === today.lesson) ? today.lesson : undefined };
+    return { ...today, lesson: LESSONS.some(l => l.id === today.lesson) ? today.lesson : undefined, drill: today.drill! in DRILLS ? today.drill : undefined };
   },
   didToday(what: Partial<Today>) {
     save('today', { ...store.today(), ...what });
@@ -405,5 +415,7 @@ export function upgrade(): void {
         .sort((a, b) => b.solved - a.solved || b.advice.loss - a.advice.loss)
         .slice(0, MISTAKES)
     );
+  // The first version didn't count days, but its games have dates.
+  if (!store.days().length && games.length) save('days', [...new Set(games.map(g => day(0, new Date(g.id))))].sort().slice(-DAYS));
   save('version', VERSION);
 }

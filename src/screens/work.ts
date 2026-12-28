@@ -106,6 +106,7 @@ abstract class Work implements Screen {
 
   private actions(): string {
     const { exercise } = this;
+    if (exercise.state === 'failed') return button('reload-app', 'Reload', 'main', { icon: 'again' });
     if (exercise.done) return button('next', 'Next', 'main', { icon: 'forward' });
     const { task, state, tries } = exercise;
     if (state === 'checking' || task.silent || task.kind === 'choice') return '';

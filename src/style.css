@@ -700,7 +700,7 @@ nav[aria-label='Main'] a:focus-visible {
   color: var(--green);
 }
 .games .loss {
-  color: var(--red);
+  color: #b83816;
 }
 
 /* settings */

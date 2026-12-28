@@ -43,6 +43,7 @@ export function lessonTask(step: Step): Task {
 }
 
 const TRIES = 2;
+export const STOPPED = '<div class="result no"><h2>The coach has stopped</h2><p>Stockfish does not answer. Reload and try again.</p></div>';
 
 export const puzzleTask = (p: Puzzle, silent = false): Task => ({
   ...p,
@@ -79,7 +80,7 @@ export function mistakeTask(engine: Engine, { fen, move, advice }: Mistake | Not
 
 export class Exercise {
   readonly task: Task;
-  state: 'asking' | 'checking' | 'right' | 'wrong' | 'shown' = 'asking';
+  state: 'asking' | 'checking' | 'right' | 'wrong' | 'shown' | 'failed' = 'asking';
   chosen: string | null = null;
   tries = 0;
   /** What to say about the last answer. */
@@ -102,7 +103,7 @@ export class Exercise {
   }
 
   async answer(value: string): Promise<void> {
-    if (this.done || this.state === 'checking') return;
+    if (this.done || this.state === 'checking' || this.state === 'failed') return;
     if (this.task.kind === 'tap' && value !== 'none' && new Chess(this.task.fen).get(value as never) === undefined) return;
     this.chosen = value;
     this.tries++;
@@ -110,7 +111,12 @@ export class Exercise {
     if (this.task.judge && !right) {
       this.state = 'checking';
       this.changed();
-      ({ right, why: this.why } = await this.task.judge(value));
+      try {
+        ({ right, why: this.why } = await this.task.judge(value));
+      } catch {
+        this.state = 'failed';
+        return this.changed();
+      }
     } else if (right) this.why = this.task.why;
     this.state = right ? 'right' : 'wrong';
     if (this.task.silent) play('move');
@@ -127,6 +133,11 @@ export class Exercise {
   board(): BoardState {
     const { task, state, chosen, done } = this;
     const base: BoardState = { fen: task.fen, side: task.side, last: task.last, arrows: task.arrows };
+    if (task.silent && done && task.kind === 'move') {
+      const chess = new Chess(task.fen);
+      playUci(chess, chosen!);
+      return { ...base, fen: chess.fen(), last: chosen! };
+    }
     if (task.silent && done) return task.kind === 'tap' && chosen !== 'none' ? { ...base, rings: [{ square: chosen!, color: 'blue' }] } : base;
     if (task.kind === 'tap') {
       const answers = (state === 'right' ? [chosen!] : task.answers).filter(a => a !== 'none');
@@ -154,6 +165,7 @@ export class Exercise {
       playUci(chess, chosen!);
       return { ...base, fen: chess.fen(), last: chosen!, arrows: [] };
     }
+    if (state === 'failed') return base;
     if (done) return { ...base, arrows: task.solution ? [{ move: task.solution, color: 'green' }] : [] };
     return { ...base, open: true };
   }
@@ -182,6 +194,7 @@ export class Exercise {
   private result(): string {
     const { task, state, done } = this;
     if (state === 'checking') return '<p class="thinking">Checking your move</p>';
+    if (state === 'failed') return STOPPED;
     if (task.silent) return '';
     if (state === 'right') return `<div class="result yes"><h2>Right</h2><p>${this.why}</p></div>`;
     if (state === 'shown') return `<div class="result"><p>${task.why}</p></div>`;

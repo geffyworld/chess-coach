@@ -57,7 +57,9 @@ export function put(root: ParentNode, selector: string, html: string): boolean {
   element.innerHTML = html;
   if (inside) {
     const same = [...element.querySelectorAll<HTMLElement>('[data-act]')].find(e => e.dataset.act === act && e.dataset.value === value);
-    (same ?? element.querySelector<HTMLElement>('button:enabled, a[href]'))?.focus({ preventScroll: true });
+    // A button that is switched off can't hold the keyboard, and the one beside it does something else.
+    const next = same?.matches(':disabled') ? document.querySelector<HTMLElement>('main h1') : (same ?? element.querySelector<HTMLElement>('button:enabled, a[href]'));
+    next?.focus({ preventScroll: true });
   }
   return true;
 }

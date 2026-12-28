@@ -110,7 +110,9 @@ export class PlayScreen implements Screen {
           }, PATIENCE);
           this.game.play(uci);
         },
-        onTap: square => this.game.reply(square)
+        onTap: square => {
+          if (this.looking === null && !this.ending) this.game.reply(square);
+        }
       });
     }
     if (game.phase !== 'mine') this.asked = false;

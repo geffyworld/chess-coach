@@ -31,6 +31,17 @@ export class FinishScreen implements Screen {
     this.finish = finish;
     this.title = finish.name;
     this.chess = new Chess(finish.fen);
+    // Carry on where you left. If they were still thinking, it is your move again.
+    try {
+      const saved = store.finishing(finish.id);
+      for (const uci of saved.slice(0, saved.length - (saved.length % 2))) {
+        playUci(this.chess, uci);
+        this.moves.push(uci);
+      }
+    } catch {
+      this.chess = new Chess(finish.fen);
+      this.moves = [];
+    }
   }
 
   close(): void {
@@ -137,13 +148,18 @@ export class FinishScreen implements Screen {
     return true;
   }
 
+  private keep(): void {
+    store.saveFinishing(this.finish.id, this.state === 'mine' || this.state === 'theirs' ? this.moves : []);
+  }
+
   draw(root: HTMLElement): void {
     if (!this.board) {
       root.innerHTML = `<div class="stage work"><div class="boardbox"></div><aside><div class="against">${topRow('drills', `<h1 tabindex="-1">${this.title}</h1><p class="count"></p>`)}</div>
         <section class="card panel coach" aria-live="polite"></section><div class="actions"></div></aside></div>`;
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { onMove: uci => void this.mine(uci) });
     }
-    put(root, '.count', `Move ${Math.min(this.used + (this.state === 'mine' ? 1 : 0), this.finish.limit)} of ${this.finish.limit}`);
+    this.keep();
+    put(root, '.count', `${Math.min(this.used + (this.state === 'mine' ? 1 : 0), this.finish.limit)} of ${this.finish.limit} moves`);
     tell(root, '.panel', this.panel());
     put(root, '.actions', this.actions());
     const view: BoardState = {
