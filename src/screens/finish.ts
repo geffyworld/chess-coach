@@ -164,6 +164,6 @@ export class FinishScreen implements Screen {
     if (state === 'late') return button('restart', 'Start again', 'main', { icon: 'again' });
     if (state === 'drawn') return button('restart', 'Start again') + button('back', 'Take back', 'main', { icon: 'undo' });
     const off = state !== 'mine';
-    return button('back', 'Take back', 'plain', { icon: 'undo', off: off || !this.moves.length }) + button('help', 'Show me a move', 'plain', { icon: 'eye', off: off || this.helping || !!this.help });
+    return button('back', 'Take back', 'plain', { icon: 'undo', off: off || !this.moves.length }) + button('help', 'Show a move', 'plain', { icon: 'eye', off: off || this.helping || !!this.help });
   }
 }

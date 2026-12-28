@@ -131,7 +131,7 @@ export class PlayScreen implements Screen {
     }
     put(root, '.actions', this.actions());
     const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), this.looking ?? moves.length);
-    if (put(root, '.movebox', list)) followMoves(root.querySelector('.movebox')!);
+    followMoves(root.querySelector('.movebox')!, put(root, '.movebox', list));
     this.board.set(this.view());
   }
 
@@ -258,7 +258,7 @@ export class PlayScreen implements Screen {
     const back = button('back', 'Take back', 'plain', { icon: 'undo', off: off || !game.canTakeBack() });
     if (game.saved.mode === 'own') return back;
     if (game.saved.mode === 'think' && !game.hint) return back + button('hint', 'Give me a hint', 'plain', { icon: 'eye', off: off || this.asked });
-    return back + button('reveal', 'Show me a move', 'plain', { icon: 'eye', off: off || !game.hint || game.revealed });
+    return back + button('reveal', 'Show a move', 'plain', { icon: 'eye', off: off || !game.hint || game.revealed });
   }
 }
 

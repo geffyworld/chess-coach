@@ -45,10 +45,10 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
   const chess = new Chess();
   const cells = moves.map((uci, ply) => {
     const move = playUci(chess, uci);
-    const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? 'takes ' : ''}${move.to}${move.promotion ? `, ${NAME[move.promotion]}` : ''}`;
+    const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
     const g = grade(ply);
     const sign = move.san.endsWith('#') ? '<em>mate</em>' : move.san.endsWith('+') ? '<em>check</em>' : '';
-    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${sign}${g ? mark(g) : ''}</button>`;
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${sign}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
   for (let i = 0; i < cells.length; i += 2) rows.push(`<li><span>${i / 2 + 1}</span>${cells[i]}${cells[i + 1] ?? ''}</li>`);
@@ -56,7 +56,11 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
 }
 
 /** Keeps the newest or chosen move in the middle of the list without moving the page. */
-export function followMoves(list: Element): void {
+const height = new WeakMap<Element, number>();
+export function followMoves(list: Element, changed: boolean): void {
+  // The list also moves when the coach needs more room.
+  if (!changed && height.get(list) === list.clientHeight) return;
+  height.set(list, list.clientHeight);
   const row = (list.querySelector('[aria-current]') ?? list.querySelector('li:last-child button:last-child'))?.closest('li');
   if (!row) return;
   const box = list.getBoundingClientRect();

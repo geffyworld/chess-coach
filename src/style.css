@@ -793,7 +793,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .stage .panel:has(.takeaway),
 .stage .coach:has(.takeaway) {
-  align-content: center;
+  align-content: safe center;
 }
 .actions {
   display: flex;
@@ -805,7 +805,16 @@ nav[aria-label='Main'] a:focus-visible {
   flex: 1 1 0;
   min-height: 56px;
   padding: 6px 10px;
+  gap: 7px;
+  font-size: 1rem;
   white-space: nowrap;
+}
+.actions .btn svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.actions .btn:only-child {
+  font-size: 1.1rem;
 }
 /* A mistake has three ways on: the one to try first gets its own row. */
 .actions:has(> :nth-child(3)) .main {
@@ -1025,6 +1034,10 @@ nav[aria-label='Main'] a:focus-visible {
 .moves button > span:not(.mark) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.moves em img {
+  width: 20px;
+  vertical-align: middle;
 }
 .moves em {
   color: var(--red);
@@ -1687,7 +1700,11 @@ cg-board square.check {
     font-size: 1.25rem;
   }
   .stage .takeaway {
+    gap: 4px;
     padding: 0;
+  }
+  .stage:not(.work) .takeaway .disc {
+    display: none;
   }
   .stage .takeaway h2 {
     font-size: 1.6rem;

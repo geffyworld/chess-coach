@@ -1,0 +1,212 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Advice } from '../src/coach.ts';
+import { puzzleAt } from '../src/drills.ts';
+import type { HabitId } from '../src/habits.ts';
+import { LESSONS } from '../src/lessons.ts';
+import { checkupDue, focus, focusDrill, givenAway, offer, scores, todayPlan, weakest } from '../src/plan.ts';
+import { store, upgrade, worthLearning, type FinishedGame, type Note } from '../src/store.ts';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const fens = Array.from({ length: 30 }, (_, i) => START.replace(/0 1$/, `0 ${i + 1}`));
+const note = (i: number, loss: number, habit: HabitId | null = 'guard'): Note => ({
+  ply: i * 2,
+  fen: fens[i],
+  move: 'e2e4',
+  advice: { grade: loss > 14 ? 'bad' : 'weak', loss, habit, before: 60, after: 60 - loss, why: 'x', better: 'Pawn to d4', betterMove: 'd2d4', reply: null, reason: null, given: 0, pause: true, chance: {} } as Advice
+});
+const game = (over: Partial<FinishedGame> = {}): FinishedGame => ({
+  id: new Date().toISOString(), me: 'w', level: 0, mode: 'think', moves: ['e2e4'], result: 'win', judged: 20, good: 15, chances: [], key: [], free: 20, given: 2, ...over
+});
+const on = (date: string) => vi.setSystemTime(new Date(`${date}T10:00:00`));
+
+beforeEach(() => {
+  const data = new Map<string, string>();
+  // The store lists its keys with Object.keys, as it can with the real thing.
+  vi.stubGlobal(
+    'localStorage',
+    new Proxy({} as Record<string, unknown>, {
+      get: (_t, key: string) =>
+        key === 'getItem' ? (k: string) => data.get(k) ?? null : key === 'setItem' ? (k: string, v: string) => void data.set(k, v) : key === 'removeItem' ? (k: string) => void data.delete(k) : data.get(key),
+      set: (_t, key: string, value: string) => !!data.set(key, value),
+      ownKeys: () => [...data.keys()],
+      getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true })
+    })
+  );
+  vi.useFakeTimers({ toFake: ['Date'] });
+  on('2027-01-01');
+});
+
+describe('your own mistakes', () => {
+  it('keeps the two costliest slips of a game, with different habits', () => {
+    expect(worthLearning([note(0, 40), note(1, 35), note(2, 12, 'fork'), note(3, 50, null), note(4, 8, 'pin')]).map(n => n.advice.loss)).toEqual([40, 12]);
+  });
+  it('comes back after 1, 3 and 7 days, and is then learned', () => {
+    store.addMistakes([note(0, 40)]);
+    expect(store.dueMistakes()).toHaveLength(0);
+    for (const date of ['2027-01-02', '2027-01-05', '2027-01-12']) {
+      on(date);
+      expect(store.dueMistakes()).toHaveLength(1);
+      store.answerMistake(fens[0], true);
+      expect(store.dueMistakes()).toHaveLength(0);
+    }
+    expect(store.mistakes()).toHaveLength(0);
+    expect(store.learned()).toBe(1);
+  });
+  it('goes back one step after a miss, not to the start', () => {
+    store.addMistakes([note(0, 40)]);
+    on('2027-01-02');
+    store.answerMistake(fens[0], true);
+    on('2027-01-05');
+    store.answerMistake(fens[0], true);
+    on('2027-01-12');
+    store.answerMistake(fens[0], false);
+    expect(store.mistakes()[0]).toMatchObject({ solved: 1, due: '2027-01-13' });
+  });
+  it('shows four a day and holds twenty', () => {
+    for (let i = 0; i < 28; i += 2) store.addMistakes([note(i, 40), note(i + 1, 30, 'fork')]);
+    expect(store.mistakes()).toHaveLength(20);
+    on('2027-01-02');
+    expect(store.dueMistakes()).toHaveLength(4);
+    store.answerMistake(store.dueMistakes()[0].fen, true);
+    expect(store.dueMistakes()).toHaveLength(3);
+  });
+});
+
+it('brings a missed puzzle back after 1 and 4 days', () => {
+  const { fen } = puzzleAt('fork', 3);
+  store.answerPuzzle(['fork', 3], false);
+  expect(store.misses()).toEqual([{ kind: 'fork', i: 3, fen, solved: 0, due: '2027-01-02' }]);
+  store.answerPuzzle(['fork', 3], true);
+  expect(store.misses()[0].due).toBe('2027-01-05');
+  store.answerPuzzle(['fork', 3], true);
+  expect(store.misses()).toHaveLength(0);
+});
+
+describe('today', () => {
+  it('starts with a lesson, its drill and a game', () => {
+    expect(todayPlan().steps.map(s => s.id)).toEqual(['lesson', 'drill', 'play']);
+    store.finishLesson(LESSONS[0].id);
+    expect(todayPlan().steps[0]).toMatchObject({ name: LESSONS[0].name, done: true });
+  });
+  it('checks your level on day two, then every two weeks', () => {
+    store.finishLesson(LESSONS[0].id);
+    expect(checkupDue()).toBe(false);
+    on('2027-01-02');
+    expect(todayPlan().steps.map(s => s.id)).toEqual(['checkup', 'lesson', 'play']);
+    store.addCheckup(7, 14);
+    expect(todayPlan().steps[0]).toMatchObject({ id: 'checkup', done: true });
+    on('2027-01-03');
+    expect(todayPlan().steps.map(s => s.id)).toEqual(['warmup', 'lesson', 'play']);
+    store.didToday({});
+    on('2027-01-16');
+    expect(checkupDue()).toBe(true);
+  });
+  it('counts twelve of your own moves as playing', () => {
+    for (let i = 0; i < 11; i++) store.didMove();
+    expect(todayPlan().steps.at(-1)).toMatchObject({ done: false, part: '11 of 12 moves' });
+    store.didMove();
+    expect(todayPlan().steps.at(-1)!.done).toBe(true);
+  });
+  it('is gentle after a few days away', () => {
+    store.didToday({});
+    on('2027-01-06');
+    expect(todayPlan()).toMatchObject({ back: true });
+    expect(todayPlan().steps.map(s => s.id)).toEqual(['warmup', 'play']);
+  });
+  it('never runs out, and changes the drill after two days', () => {
+    for (const l of LESSONS) store.finishLesson(l.id);
+    on('2027-01-02');
+    store.addCheckup(7, 14);
+    on('2027-01-03');
+    const first = focusDrill();
+    expect(todayPlan().steps.map(s => s.id)).toEqual(['warmup', 'drill', 'play']);
+    store.saveFocusRun(first);
+    on('2027-01-04');
+    expect(focusDrill()).toBe(first);
+    store.saveFocusRun(first);
+    on('2027-01-05');
+    expect(focusDrill()).not.toBe(first);
+  });
+});
+
+describe('measures', () => {
+  it('needs eight chances before it names a weak habit', () => {
+    for (let i = 0; i < 7; i++) store.record('fork', false);
+    expect(weakest()).toBeUndefined();
+    store.record('fork', true);
+    expect(weakest()).toMatchObject({ id: 'fork', kept: 1, total: 8 });
+    expect(scores().find(s => s.id === 'fork')!.tries.at(-1)).toBe(true);
+  });
+  it('says when a habit has stuck', () => {
+    store.saveFocus('guard');
+    for (let i = 0; i < 10; i++) store.record('guard', i > 1);
+    expect(focus()).toMatchObject({ habit: 'guard', stuck: true });
+  });
+  it('compares the last three games with the first three', () => {
+    const games = [1, 1, 1, 4, 4, 4].map(given => game({ given, free: 30 }));
+    expect(givenAway(games)).toMatchObject({ now: 1, was: 4 });
+    expect(givenAway(games.slice(0, 2))).toMatchObject({ was: null });
+    expect(givenAway([game({ free: 9 })])).toBeNull();
+  });
+});
+
+describe('offers', () => {
+  const set = (mode: 'guide' | 'think' | 'own', level = 0) => store.saveSettings({ name: '', color: 'w', level, mode, sound: true });
+  it('suggests less help after two guided games, and waits three games after a no', () => {
+    set('guide');
+    store.addGame(game({ mode: 'guide' }));
+    expect(offer()).toBeNull();
+    store.addGame(game({ mode: 'guide' }));
+    expect(offer()).toMatchObject({ kind: 'mode', mode: 'think' });
+    store.saveOffer('mode');
+    expect(offer()).toBeNull();
+    for (let i = 0; i < 3; i++) store.addGame(game({ mode: 'guide' }));
+    expect(offer()).toMatchObject({ mode: 'think' });
+  });
+  it('suggests another opponent, up or down', () => {
+    set('think');
+    store.addGame(game());
+    store.addGame(game());
+    expect(offer()).toMatchObject({ kind: 'level', level: 1 });
+    set('think', 1);
+    for (let i = 0; i < 3; i++) store.addGame(game({ level: 1, result: 'loss' }));
+    expect(offer()).toMatchObject({ kind: 'level', level: 0 });
+  });
+});
+
+describe('saved data', () => {
+  const put = (key: string, value: unknown) => localStorage.setItem(`chess-coach.${key}`, JSON.stringify(value));
+  it('brings the first version up to date', () => {
+    const id = (s: number) => new Date(2026, 11, 28, 10, 0, s).toISOString();
+    put('games', [game({ id: id(9) }), game({ id: id(3) }), game({ id: id(1), moves: ['d2d4'] })]);
+    put('mistakes', fens.map((fen, i) => ({ ...note(i, i), fen, solved: 0, due: '2026-12-29' })));
+    upgrade();
+    expect(store.games()).toHaveLength(2);
+    expect(store.mistakes()).toHaveLength(20);
+    expect(store.mistakes()[0].advice.loss).toBe(29);
+  });
+  it('ignores what makes no sense', () => {
+    put('today', { day: '2027-01-01', lesson: 'nothing' });
+    put('skills', { guard: 7, unknown: [] });
+    put('games', [{ id: 1 }, 'x', null]);
+    put('settings', { level: 99, mode: 'x' });
+    put('game', { me: 'w', level: 0, moves: ['e2e5'] });
+    put('lessons', 'all');
+    expect(todayPlan().steps).toHaveLength(3);
+    expect(scores().every(s => !s.total)).toBe(true);
+    expect(store.games()).toEqual([]);
+    expect(store.settings()).toMatchObject({ level: 0, mode: 'guide' });
+    expect(store.game()).toBeNull();
+    expect(store.lessons()).toEqual([]);
+  });
+  it('loads its own backup, and refuses anything else without losing progress', () => {
+    store.finishLesson(LESSONS[0].id);
+    const backup = store.backup();
+    expect(store.restore('{"app":"chess-coach","data":{"lessons":5}}')).toBe('wrong file');
+    expect(store.restore('hello')).toBe('wrong file');
+    expect(store.lessons()).toHaveLength(1);
+    store.erase();
+    expect(store.restore(backup)).toBe('done');
+    expect(store.lessons()).toEqual([LESSONS[0].id]);
+  });
+});

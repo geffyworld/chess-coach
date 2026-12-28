@@ -120,7 +120,7 @@ export class ReviewScreen implements Screen {
     tell(root, '.coach', this.card());
     put(root, '.actions', this.actions());
     const list = tracker(game.moves, ply => this.gradeAt(ply), looking ?? (this.ending ? game.moves.length : game.key[at].ply + 1));
-    if (put(root, '.movebox', list)) followMoves(root.querySelector('.movebox')!);
+    followMoves(root.querySelector('.movebox')!, put(root, '.movebox', list));
     this.board.set(this.view());
   }
 
