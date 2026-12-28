@@ -127,11 +127,11 @@ export function teachable(fen: string, lines: Line[]): { line: Line; habit: Habi
     const box = [...close].sort((a, b) => room(a) - room(b))[0];
     if (room(box) < now) return { line: box, habit: 'finish' };
   }
+  const castle = find(isCastle);
+  if (castle && chess.moveNumber() > 3) return { line: castle, habit: 'king' };
   if (chess.moveNumber() <= OPENING) {
     const centre = chess.moveNumber() <= 3 && find(m => takesCentre(chess, m));
     if (centre) return { line: centre, habit: 'develop' };
-    const castle = find(isCastle);
-    if (castle) return { line: castle, habit: 'king' };
     const develop = find(m => atHome(chess, me).includes(m.from) && !/[ah]/.test(m.to[0])) ?? find(m => atHome(chess, me).includes(m.from));
     if (develop) return { line: develop, habit: 'develop' };
     const later = find(m => takesCentre(chess, m));
@@ -172,7 +172,8 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
     case 'forcing':
       return { title: 'Any check, capture or threat?', squares: [] };
   }
-  if (move.captured || isCheck(move)) return { title: 'Any check, capture or threat?', squares: [] };
+  if (forks(fen, move).length) return { title: 'Can one move attack two things?', squares: [] };
+  if (move.captured || isCheck(move) || reasonFor(fen, toUci(move))?.kind === 'attack') return { title: 'Any check, capture or threat?', squares: [] };
   if ('nbrq'.includes(move.piece)) return { title: `Can your ${NAME[move.piece]} do more?`, squares: [move.from] };
   return { title: ROUTINE, squares: [] };
 }
@@ -201,7 +202,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<
   const move = moveFrom(flipped, plan.pv[0]);
   if (isMate(move)) {
     result.threat = `They threaten checkmate with ${quietName(move)}.`;
-    if (!isMate(best)) result.title = 'Stop the checkmate';
+    if (!isMate(best)) result.title = best.san.endsWith('+') || !hasMate(after(fen, line.pv[0]).fen()) ? 'Stop the checkmate' : 'They threaten checkmate';
     result.squares = [];
   } else if (move.captured && gainOf(theirs, move) >= 1) {
     result.threat = `Their ${NAME[move.piece]} can take your ${NAME[move.captured]} on ${move.to}.`;
@@ -223,13 +224,18 @@ export function explain(fen: string, lines: Line[], mine: Line): Advice {
   const slip = isSlip(advice.grade);
   if (advice.betterMove) {
     const better = reasonFor(fen, advice.betterMove, finishing(new Chess(fen), lines[0]));
-    advice.reason = better && `It ${better.text}.`;
+    advice.reason = better ? `It ${better.text}.` : null;
+    if (!better && slip && advice.given >= 2 && !prizes(after(fen, advice.betterMove)).length) advice.reason = 'It leaves nothing for them to take.';
   }
   advice.chance = tested(fen, lines, mine, advice);
-  // Stopping the game is for lessons: a rule to learn, or something lost.
-  advice.pause = slip && (advice.habit !== null || advice.given >= 2);
+  // Stopping the game is for lessons: a rule to learn, or something lost. A small slow move only gets a word in passing.
+  const slow = advice.grade === 'weak' && advice.given === 0 && !!advice.habit && SLOW.includes(advice.habit);
+  advice.pause = slip && !slow && (advice.habit !== null || advice.given >= 2);
   return advice;
 }
+
+/** Habits about using your moves well, where one small slip does no harm yet. */
+const SLOW: HabitId[] = ['develop', 'king', 'trade', 'endgame', 'finish'];
 
 /** Material lost beyond what was lost anyway. */
 function givenAway(fen: string, best: Line, mine: Line): number {
@@ -375,6 +381,8 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
   if (chess.moveNumber() <= OPENING) {
     const home = atHome(chess, me);
     if (isCastle(betterMove)) return tell('king', 'This was a good time to castle. Your king is still in the middle.');
+    if (move.piece === 'k' && !chess.isCheck() && Object.values(chess.getCastlingRights(me)).some(Boolean))
+      return tell('king', "Once the king has moved, you can't castle any more.");
     if (move.piece === 'n' && betterMove.from === move.from && /[ah]/.test(move.to[0]) && !/[ah]/.test(betterMove.to[0]))
       return tell('develop', `A knight on the edge reaches few squares. From ${betterMove.to} it reaches more.`);
     if (home.includes(betterMove.from) && !home.includes(move.from)) {

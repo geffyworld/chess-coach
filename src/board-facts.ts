@@ -121,7 +121,7 @@ export function between(from: Square, to: Square): Square[] {
 /** What the piece on `square` attacks at once, if that is a real fork: two targets worth having, and the piece is safe. */
 export function forkTargets(chess: Chess, square: Square): PieceSymbol[] {
   const piece = chess.get(square);
-  if (!piece || captureGain(chess, square) > 0) return [];
+  if (!piece) return [];
   const targets: PieceSymbol[] = [];
   for (const line of chess.board())
     for (const target of line) {
@@ -129,7 +129,7 @@ export function forkTargets(chess: Chess, square: Square): PieceSymbol[] {
       const loose = target.type !== 'p' && !chess.attackers(target.square, target.color).length;
       if (target.type === 'k' || VALUE[target.type] > VALUE[piece.type] || loose) targets.push(target.type);
     }
-  return targets.length >= 2 ? targets.sort((a, b) => VALUE[b] - VALUE[a]) : [];
+  return targets.length >= 2 && captureGain(chess, square) === 0 ? targets.sort((a, b) => VALUE[b] - VALUE[a]) : [];
 }
 
 /** Pieces that cannot leave their line because their own king is behind them. */

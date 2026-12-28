@@ -34,6 +34,19 @@ describe('key moments', () => {
     expect(picked).toHaveLength(1);
     expect(picked[0].advice.loss).toBe(30);
   });
+  it('tells the story of one forgotten piece once', () => {
+    const on = (ply: number, loss: number, reply: string) => {
+      const n = note(ply, 'bad', loss, 'guard');
+      n.advice.reply = reply;
+      return n;
+    };
+    const picked = keyMoments([on(24, 30, 'f6h8'), on(26, 40, 'f6h8'), on(28, 28, 'f6h8'), on(30, 20, 'b4c3')]);
+    expect(picked.map(n => n.ply)).toEqual([26, 30]);
+  });
+  it('prefers slips that teach something', () => {
+    const picked = keyMoments([note(0, 'weak', 14), note(2, 'weak', 13), note(4, 'weak', 9, 'guard'), note(6, 'weak', 9, 'count'), note(8, 'weak', 9, 'fork'), note(10, 'weak', 8, 'pin'), note(12, 'weak', 8, 'king')]);
+    expect(picked.map(n => n.ply)).toEqual([4, 6, 8, 10, 12]);
+  });
 });
 
 it('counts days across the end of a month', () => {

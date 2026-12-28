@@ -5,6 +5,7 @@ import { Board, type BoardState } from '../board.ts';
 import { headline } from '../coach-card.ts';
 import { FINISHES, type Finish } from '../finish.ts';
 import { icon } from '../icons.ts';
+import { LEVELS, opponentMove } from '../opponent.ts';
 import { play } from '../sound.ts';
 import { store } from '../store.ts';
 import { button, link, plural, put, tell, topRow, type App, type Screen } from '../ui.ts';
@@ -81,6 +82,18 @@ export class FinishScreen implements Screen {
     }
   }
 
+  /** Full-strength Stockfish, or a weaker opponent in the games that start from move one. */
+  private async reply(): Promise<string | null> {
+    const { level } = this.finish;
+    if (level === null) return this.best();
+    try {
+      return await opponentMove(this.app.engine, this.chess.fen(), LEVELS[level], { last: this.moves.at(-2) });
+    } catch {
+      this.app.engineState = 'broken';
+      return null;
+    }
+  }
+
   private push(uci: string): void {
     play(playUci(this.chess, uci).captured ? 'capture' : 'move');
     this.moves.push(uci);
@@ -101,7 +114,7 @@ export class FinishScreen implements Screen {
     if (this.over()) return;
     this.state = 'theirs';
     this.app.redraw();
-    const [reply] = await Promise.all([this.best(), new Promise(resolve => setTimeout(resolve, 450))]);
+    const [reply] = await Promise.all([this.reply(), new Promise(resolve => setTimeout(resolve, 450))]);
     if (id !== this.turnId || !reply) return this.app.redraw();
     this.push(reply);
     this.state = 'mine';
@@ -149,6 +162,7 @@ export class FinishScreen implements Screen {
     if (this.app.engineState === 'loading') return `${headline('Getting ready', icon('sun'))}<p class="thinking">Loading Stockfish</p>`;
     if (state === 'won')
       return `<div class="takeaway"><span class="disc">${icon('check')}</span><p>Done in ${plural(this.used, 'move')}${finish.par && this.used > finish.par ? `. The fastest is ${finish.par}` : ''}</p><h2>${finish.line}</h2></div>`;
+    if (state === 'drawn' && this.chess.isCheckmate()) return `${headline('They gave checkmate', icon('flag'), 'weak')}<p>Take back and look at what they were aiming at.</p>`;
     if (state === 'drawn') return `${headline("It's a draw", icon('flag'), 'weak')}<p>${this.chess.isThreefoldRepetition() ? 'The same position came up three times.' : 'The win slipped away.'} Take back and try another way.</p>`;
     if (state === 'late') return `${headline('Out of moves', icon('flag'), 'weak')}<p>You were winning all along. Go again and remember: <b>${finish.line}</b>.</p>`;
     return `${headline(GOAL[finish.goal], icon('target'), 'plain', 'You are White')}<p class="better">${finish.line}.</p>${
