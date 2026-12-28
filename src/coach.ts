@@ -1,12 +1,12 @@
 /* Turns Stockfish's verdict on a move into one plain-English tip tied to one habit. */
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { winChance, type Engine, type Line } from './engine.ts';
-import {
+import { both,
   NAME, VALUE, atHome, between, captureGain, forkTargets, gainOf, hasMate, isBackRankMate, isEndgame, isFree,
   kingRoom, lineGain, material, moveFrom, other, passTurn, playUci, prizes, say, toUci
 } from './board-facts.ts';
 import type { HabitId } from './habits.ts';
-import { reasonFor, saved, takesCentre, takingBack, theirReason, type LastMove, type ReasonKind } from './reasons.ts';
+import { reasonFor, saved, takesCentre, takingBack, theirReason, type LastMove, type Reason, type ReasonKind } from './reasons.ts';
 
 export type { LastMove } from './reasons.ts';
 
@@ -79,7 +79,6 @@ const isMate = (move: Move) => move.san.endsWith('#');
 const isCheck = (move: Move) => move.san.endsWith('+');
 const isCastle = (move: Move) => move.isKingsideCastle() || move.isQueensideCastle();
 const quietName = (move: Move) => say(move).replace(/, check(mate)?$/, '');
-const both = (targets: PieceSymbol[], whose: string) => `${whose} ${NAME[targets[0]]} and ${NAME[targets[1]]}`;
 
 export function study(engine: Engine, fen: string): Promise<Line[]> {
   return engine.search(fen, { depth: DEPTH, lines: 4, movetime: LIMIT });
@@ -220,13 +219,12 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
 }
 
 /** Where to look, without giving the move away. Says something the title doesn't. */
-function clue(fen: string, best: Move, habit: HabitId | null, threat: Move | null, last?: LastMove): Pick<Hint, 'clue' | 'clueSquares'> {
+function clue(fen: string, best: Move, habit: HabitId | null, threat: Move | null, reason: Reason | null): Pick<Hint, 'clue' | 'clueSquares'> {
   const chess = new Chess(fen);
   const me = chess.turn();
   const at = (clue: string, ...clueSquares: Square[]) => ({ clue, clueSquares });
   const mover = `your ${NAME[best.piece]} on ${best.from}`;
   const king = chess.findPiece({ type: 'k', color: other(me) })[0];
-  const reason = reasonFor(fen, toUci(best), true, last);
   if (isMate(best)) return at('You can give checkmate now. Which check leaves their king nowhere to go?', king);
   if (chess.isCheck()) return best.piece === 'k' ? at('Your king has to step away. Which square is safe?', best.from) : best.captured ? at('You can take the piece that gives check.', best.to) : at('You can block this check.', chess.findPiece({ type: 'k', color: me })[0]);
   if (reason?.kind === 'back') return at(`Which of your pieces can reach ${best.to}?`, best.to);
@@ -262,7 +260,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[], last?: La
     move: line.pv[0],
     moveText: cap(say(best)),
     reason: reason && `It ${reason.text}.`,
-    ...clue(fen, best, habit, null, last)
+    ...clue(fen, best, habit, null, reason)
   };
   const flipped = passTurn(fen);
   if (!flipped || new Chess(flipped).isGameOver()) return result;
@@ -281,7 +279,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[], last?: La
   }
   if (result.threat) {
     result.threatMove = plan.pv[0];
-    Object.assign(result, clue(fen, best, habit, move, last));
+    Object.assign(result, clue(fen, best, habit, move, reason));
   }
   return result;
 }
@@ -432,7 +430,7 @@ function verdict(fen: string, lines: Line[], mine: Line, last?: LastMove): Advic
       return { ...instead(best, skipped.habit, skipped.text), fine: skipped.text };
     }
     if (doomed) return { ...praised(advice), habit: null, why: `Their ${NAME[doomed.by.piece]} can take your ${NAME[doomed.piece]}, but Stockfish finds nothing clearly better.` };
-    return praise(fen, chess, move, tell, advice, finishing(chess, best), last);
+    return praise(fen, chess, move, tell, advice, finishing(chess, best), best.mate !== null && mine.mate !== null && mine.mate > 0 && mine.mate <= best.mate, last);
   }
   // Said after any loss that doesn't change who is winning.
   const still = costly && advice.loss <= 6 && advice.after >= 80 ? ' You are still winning, but every piece counts.' : '';
@@ -496,7 +494,7 @@ function verdict(fen: string, lines: Line[], mine: Line, last?: LastMove): Advic
     if (isCastle(move)) return tell(pick.habit, `Castling can wait. First: ${quietName(betterMove)}.`);
     if (move.piece === 'k' && !chess.isCheck() && Object.values(chess.getCastlingRights(me)).some(Boolean))
       return tell('king', "Once the king has moved, you can't castle any more.");
-    if (move.piece === 'n' && betterMove.from === move.from && /[ah]/.test(move.to[0]) && !/[ah]/.test(betterMove.to[0]))
+    if (move.piece === 'n' && !move.captured && !betterMove.captured && betterMove.from === move.from && /[ah]/.test(move.to[0]) && !/[ah]/.test(betterMove.to[0]))
       return tell('develop', `A knight on the edge reaches few squares. From ${betterMove.to} it reaches more.`);
     if (home.includes(betterMove.from) && !home.includes(move.from)) {
       if (move.piece === 'q' && chess.moveNumber() <= 8) return tell('develop', 'The queen came out early, where smaller pieces can chase her. Bring those out first.');
@@ -515,6 +513,7 @@ function verdict(fen: string, lines: Line[], mine: Line, last?: LastMove): Advic
   if (isEndgame(chess) && betterMove.piece === 'p' && move.piece !== 'p')
     return tell('endgame', 'Few pieces are left, so this was the moment to push a pawn.');
   const answer = reply && reasonFor(position.fen(), toUci(reply), false, { uci: toUci(move), captured: move.captured });
+  if (answer?.kind === 'answer') return tell(null, `Your check has an easy answer: ${quietName(reply!)}.`, mine.pv[1]);
   if (reply && answer) return tell(null, `Their best answer is ${quietName(reply)}, which ${theirReason(answer)}.`, mine.pv[1]);
   return tell(null, `${reply ? `Their best answer is ${say(reply)}. ` : ''}${good ? 'There was a stronger move.' : 'I have no simple rule for this one.'}`, mine.pv[1] ?? null);
 }
@@ -556,13 +555,13 @@ const PRAISE: Partial<Record<ReasonKind, HabitId>> = {
   promote: 'endgame', swap: 'trade', attack: 'forcing', develop: 'develop', centre: 'develop', castle: 'king', run: 'endgame', king: 'endgame', box: 'finish', back: 'count', guard: 'guard', air: 'air', save: 'guard'
 };
 
-function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | null, why: string) => Advice, advice: Advice, winning: boolean, last?: LastMove): Advice {
+function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | null, why: string) => Advice, advice: Advice, winning: boolean, fastest: boolean, last?: LastMove): Advice {
   const done = (habit: HabitId | null, why: string): Advice => praised(tell(habit, why));
   const position = after(fen, toUci(move));
   const back = takingBack(chess, move, last);
   if (back) {
     const { net } = back;
-    return done('count', net === null ? 'You took back.' : net === 0 ? 'You took back. The trade is even.' : net > 0 ? `You took back, and you come out ${net} ahead.` : `You took back. The trade cost you ${-net}, but not taking back would cost more.`);
+    return done('count', net === null ? 'You took back.' : net === 0 ? 'You took back, so nothing is lost.' : net > 0 ? 'You took back, and you come out ahead.' : 'You took back, so you lose less.');
   }
   if (move.captured) {
     const gain = gainOf(chess, move);
@@ -586,6 +585,7 @@ function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | n
   if (isCastle(move)) return done('king', 'You castled. Your king is tucked away and a rook joins the game.');
   const far = advice.after < 10 ? 'You are far behind. Look for checks, and for traps they might miss.' : null;
   const reason = reasonFor(fen, toUci(move), winning);
+  if (fastest && !move.captured && (!reason || reason.kind === 'check')) return done('finish', 'This is on the quickest way to checkmate.');
   if (reason?.kind === 'check' && winning) return done('finish', 'This gives check, but their king has at least as many squares as before. Look for moves that take squares away.');
   if (reason?.kind === 'develop') return done('develop', `You brought out a new ${NAME[move.piece]}.`);
   if (reason?.kind === 'centre') return done('develop', `This ${reason.text}.`);

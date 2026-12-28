@@ -1,7 +1,7 @@
 /* The drills. Their positions come from practice games and were confirmed by Stockfish: see scripts/make-puzzles.ts. */
 import { Chess, type Square } from 'chess.js';
 import puzzles from './puzzles.json' with { type: 'json' };
-import { NAME, forkTargets, gainOf, isFree, moveFrom, passTurn, playUci, say } from './board-facts.ts';
+import { both, NAME, forkTargets, gainOf, isFree, moveFrom, passTurn, playUci, say } from './board-facts.ts';
 import type { HabitId } from './habits.ts';
 
 export type DrillId = 'safe' | 'threat' | 'free' | 'count' | 'fork' | 'pin' | 'mate' | 'mixed' | 'mistakes' | 'blunder';
@@ -155,7 +155,7 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
     kind: 'move',
     ask: 'Attack two things with one move.',
     solution: answer,
-    why: `${cap(say(move))}. It attacks the ${NAME[targets[0]]} and the ${NAME[targets[1]]}.`
+    why: `${cap(say(move))}. It attacks ${both(targets, 'their')}.`
   };
 }
 

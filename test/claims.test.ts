@@ -48,11 +48,18 @@ describe('verdicts', () => {
   });
   it('taking back is an even trade, not a piece won', async () => {
     const { why } = await told(TAKEN, 'g2h3', BISHOP_TOOK_KNIGHT);
-    expect(why).toBe('You took back. The trade is even.');
+    expect(why).toBe('You took back, so nothing is lost.');
     const { title, reason } = await asked(TAKEN, BISHOP_TOOK_KNIGHT);
     expect(title).toBe('They took. Can you take back?');
     expect(reason).not.toMatch(/wins|free/);
     expect((await told(TAKEN, 'b1c3', BISHOP_TOOK_KNIGHT)).why).toContain('you could have taken back');
+  });
+  it('does not count a chain of captures it has not seen', async () => {
+    const { why } = await told('2kr3r/pppq1ppp/8/3Pp3/1n3P2/3B2PP/P1PP3Q/R1B1K3 b Q - 0 14', 'd7d5', { uci: 'e4d5', captured: 'n' });
+    expect(why).not.toMatch(/cost you \d/);
+  });
+  it('a pawn that is taken at once does not get closer to a queen', async () => {
+    expect((await asked('rn1qkbnr/pp2p1pp/5P2/1p1p1b2/8/N7/PPPP1PPP/R1BQK1NR w KQkq - 0 6')).reason ?? '').not.toContain('becoming a queen');
   });
   it('a lost rook is a lost rook, not a pin', async () => {
     const { why } = await told(PIN, 'f4f3');

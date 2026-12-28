@@ -132,6 +132,9 @@ export function forkTargets(chess: Chess, square: Square): PieceSymbol[] {
   return targets.length >= 2 && captureGain(chess, square) === 0 ? targets.sort((a, b) => VALUE[b] - VALUE[a]) : [];
 }
 
+/** "their king and rook", "both their rooks" */
+export const both = ([a, b]: PieceSymbol[], whose: string): string => (a === b ? `both ${whose} ${NAME[a]}s` : `${whose} ${NAME[a]} and ${NAME[b]}`);
+
 /** Pieces that cannot leave their line because their own king is behind them. */
 export function pinnedToKing(chess: Chess, color: Color): Square[] {
   const king = chess.findPiece({ type: 'k', color })[0];
