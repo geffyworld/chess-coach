@@ -77,7 +77,7 @@ describe('coach', () => {
 describe('reasons', () => {
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const cases: [fen: string, uci: string, text: string | null][] = [
-    [START, 'e2e4', 'takes space in the centre and opens a path for a bishop'],
+    [START, 'e2e4', 'puts a pawn in the middle of the board and opens a path for a bishop'],
     [START, 'g1f3', 'brings out a new knight'],
     ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'f2f3', 'guards your knight on e4'],
     ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'e4c3', 'moves your knight to safety'],
@@ -105,7 +105,7 @@ describe('what the coach stops for', () => {
   });
   it('asks questions that fit the move', async () => {
     const fen = after('');
-    expect(await hint(engine, fen, await study(engine, fen))).toMatchObject({ title: 'Can a pawn take the centre?', habit: 'develop' });
+    expect(await hint(engine, fen, await study(engine, fen))).toMatchObject({ title: 'Can a pawn step into the middle?', habit: 'develop' });
   });
   it('calls stalemate a draw', async () => {
     const fen = 'k7/8/8/8/1Q6/8/8/K7 w - - 0 1';

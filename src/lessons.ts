@@ -66,7 +66,7 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
       {
         id: 'worth',
         name: 'What pieces are worth',
-        line: 'Pawn 1, knight 3, bishop 3, rook 5, queen 9',
+        line: 'Pawn\u00a01, knight\u00a03, bishop\u00a03, rook\u00a05, queen\u00a09',
         drill: 'free',
         steps: [
           {
@@ -84,12 +84,12 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
           },
           {
             kind: 'choice',
-            ask: 'You give up a rook. You get a bishop and a pawn. Is that a good trade?',
+            ask: 'You take a bishop, and their pawn takes your rook. Is that a good trade?',
             fen: '6k1/5ppp/4p3/3b4/8/8/5PPP/3R2K1 w - - 0 1',
             arrows: ['d1d5', 'e6d5'],
             options: ['Yes', 'No'],
             answer: 1,
-            why: 'You give 5 and get 3 + 1 = 4.', hint: 'Add up what you get: a bishop is 3 and a pawn is 1.'
+            why: 'You get 3 and give 5.', hint: 'A bishop is worth 3. What is a rook worth?'
           },
           {
             kind: 'move',
@@ -225,7 +225,7 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
           },
           {
             kind: 'show',
-            text: 'Next, <b>Forcing?</b> Look for checks, captures and threats. Last, <b>Safe?</b> Check what they can take after your move.',
+            text: 'Next, <b>Forcing?</b> Look for checks, captures and threats, because they <b>force an answer</b>. Last, <b>Safe?</b> Check what they can take after your move.',
             fen: '6k1/5ppp/8/1q6/8/2N5/5PPP/6K1 w - - 0 1',
             arrows: ['c3b5']
           },
@@ -257,6 +257,102 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
             fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
             answers: ['h5f7'],
             why: 'The bishop guards the queen, so the king can\'t take her.', hint: 'Look at the pawn next to their king that both of them attack.'
+          }
+        ]
+      },
+      {
+        id: 'two-rooks',
+        name: 'Checkmate with two rooks',
+        line: 'Take turns, one row at a time',
+        drill: 'mate',
+        finish: 'two-rooks',
+        steps: [
+          {
+            kind: 'show',
+            text: 'Two rooks push a king to the edge like a <b>ladder</b>. One rook holds a row. The other gives check on the next one.',
+            fen: '8/8/8/4k3/R7/1R6/8/6K1 w - - 0 1',
+            arrows: ['a4h4', 'b3b5']
+          },
+          {
+            kind: 'move',
+            ask: 'The rook on a4 holds row 4. Give check on row 5.',
+            fen: '8/8/8/4k3/R7/1R6/8/6K1 w - - 0 1',
+            answers: ['b3b5'],
+            why: 'Their king has to go up a row.',
+            hint: 'Move the lower rook past the other one.'
+          },
+          {
+            kind: 'move',
+            ask: 'Now the other rook. Check on the next row.',
+            fen: '8/8/4k3/1R6/R7/8/8/6K1 w - - 0 1',
+            answers: ['a4a6'],
+            why: 'The rooks take turns.',
+            hint: 'The king is on row 6.'
+          },
+          {
+            kind: 'move',
+            ask: 'Their king attacks your rook. Slide it far away along its row.',
+            fen: '2k5/1R6/R7/8/8/8/8/6K1 w - - 0 1',
+            answers: ['b7h7', 'b7g7', 'b7f7'],
+            why: "It still holds row 7, and the king can't reach it.",
+            hint: 'Stay on row 7 and go to the far side.'
+          },
+          {
+            kind: 'move',
+            ask: 'Finish it.',
+            fen: '2k5/7R/6R1/8/8/8/8/6K1 w - - 0 1',
+            answers: ['g6g8'],
+            why: 'Row 8 is checked and row 7 is held.',
+            hint: 'Give check on the last row.'
+          }
+        ]
+      },
+      {
+        id: 'queen-mate',
+        name: 'Checkmate with the queen',
+        line: 'Trap him, walk your king up, finish',
+        drill: 'mate',
+        finish: 'queen',
+        steps: [
+          {
+            kind: 'show',
+            text: "A queen can't give checkmate alone. She <b>traps the king</b> on the edge, then <b>your king walks up</b> to help.",
+            fen: '7k/4Q3/8/8/8/8/8/K7 w - - 0 1',
+            arrows: ['e7h7', 'a1b2']
+          },
+          {
+            kind: 'move',
+            ask: 'The black king is stuck on the last row. Bring your king closer.',
+            fen: '7k/4Q3/8/8/8/8/8/K7 w - - 0 1',
+            answers: ['a1b2', 'a1a2', 'a1b1'],
+            why: 'Your queen stays put and keeps him trapped.',
+            hint: 'Leave the queen where she is. Move your king.'
+          },
+          {
+            kind: 'choice',
+            ask: 'Your queen goes to b6. What happens?',
+            fen: 'k7/8/8/8/1Q6/8/8/K7 w - - 0 1',
+            arrows: ['b4b6'],
+            options: ['Checkmate', 'A draw'],
+            answer: 1,
+            why: 'No check and no legal move. That is stalemate.',
+            hint: 'Would the king be in check?'
+          },
+          {
+            kind: 'move',
+            ask: 'Give checkmate.',
+            fen: 'k7/2Q5/1K6/8/8/8/8/8 w - - 0 1',
+            answers: ['c7a7', 'c7b7', 'c7c8', 'c7d8'],
+            why: 'Your king guards the way out.',
+            hint: 'Your king covers a7 and b7. Give check.'
+          },
+          {
+            kind: 'move',
+            ask: 'A rook can do it too. Give checkmate.',
+            fen: '4k3/8/4K3/8/8/8/8/R7 w - - 0 1',
+            answers: ['a1a8'],
+            why: 'The kings face each other, so yours covers the way out.',
+            hint: 'Go to the last row.'
           }
         ]
       },
@@ -327,9 +423,10 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
         steps: [
           {
             kind: 'show',
-            text: 'Do three jobs in the opening. Put a pawn in the <b>centre</b>, bring out your <b>knights and bishops</b>, then <b>castle</b>.',
+            text: 'Do three jobs in the opening. Put a pawn in the <b>centre</b>, the four middle squares. Bring out your <b>knights and bishops</b>, then <b>castle</b>.',
             fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-            arrows: ['e2e4', 'g1f3', 'f1c4']
+            arrows: ['e2e4', 'g1f3', 'f1c4'],
+            squares: ['d4', 'e4', 'd5', 'e5']
           },
           { kind: 'move', ask: 'Put a pawn in the centre, two squares forward.', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', answers: ['e2e4', 'd2d4'], why: 'It takes space and lets your pieces out.', hint: 'Move the pawn in front of your king or your queen.' },
           { kind: 'move', ask: 'Bring out a knight that attacks their pawn.', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', answers: ['g1f3'], why: 'A new piece and a threat in one move.', hint: 'Their pawn is on e5. Which knight can reach a square that attacks it?' },
@@ -428,6 +525,15 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
             answers: ['d7d5'],
             why: "The bishop's path is closed, and your pawn attacks it.",
             hint: 'Put a pawn on d5.'
+          },
+          {
+            kind: 'move',
+            ask: 'White took your pawn, and now it attacks your knight. Move the knight so that it attacks their bishop.',
+            fen: 'r1bqkb1r/ppp2ppp/2n2n2/3Pp1N1/2B5/8/PPPP1PPP/RNBQK2R b KQkq - 0 5',
+            view: 'b',
+            answers: ['c6a5'],
+            why: 'Your knight is safe, and their bishop has to deal with it.',
+            hint: 'The bishop is on c4. Which knight square on the edge attacks it?'
           },
           {
             kind: 'move',
@@ -550,107 +656,14 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
     ]
   },
   {
-    name: 'Finish the game',
+    name: 'Play the whole game',
     lessons: [
-      {
-        id: 'two-rooks',
-        name: 'Checkmate with two rooks',
-        line: 'Take turns, one row at a time',
-        drill: 'mate',
-        steps: [
-          {
-            kind: 'show',
-            text: 'Two rooks push a king to the edge like a <b>ladder</b>. One rook holds a row. The other gives check on the next one.',
-            fen: '8/8/8/4k3/R7/1R6/8/6K1 w - - 0 1',
-            arrows: ['a4h4', 'b3b5']
-          },
-          {
-            kind: 'move',
-            ask: 'The rook on a4 holds row 4. Give check on row 5.',
-            fen: '8/8/8/4k3/R7/1R6/8/6K1 w - - 0 1',
-            answers: ['b3b5'],
-            why: 'Their king has to go up a row.',
-            hint: 'Move the lower rook past the other one.'
-          },
-          {
-            kind: 'move',
-            ask: 'Now the other rook. Check on the next row.',
-            fen: '8/8/4k3/1R6/R7/8/8/6K1 w - - 0 1',
-            answers: ['a4a6'],
-            why: 'The rooks take turns.',
-            hint: 'The king is on row 6.'
-          },
-          {
-            kind: 'move',
-            ask: 'Their king attacks your rook. Slide it far away along its row.',
-            fen: '2k5/1R6/R7/8/8/8/8/6K1 w - - 0 1',
-            answers: ['b7h7', 'b7g7', 'b7f7'],
-            why: "It still holds row 7, and the king can't reach it.",
-            hint: 'Stay on row 7 and go to the far side.'
-          },
-          {
-            kind: 'move',
-            ask: 'Finish it.',
-            fen: '2k5/7R/6R1/8/8/8/8/6K1 w - - 0 1',
-            answers: ['g6g8'],
-            why: 'Row 8 is checked and row 7 is held.',
-            hint: 'Give check on the last row.'
-          }
-        ]
-      },
-      {
-        id: 'queen-mate',
-        name: 'Checkmate with the queen',
-        line: 'Trap him, walk your king up, finish',
-        drill: 'mate',
-        steps: [
-          {
-            kind: 'show',
-            text: "A queen can't give checkmate alone. She <b>traps the king</b> on the edge, then <b>your king walks up</b> to help.",
-            fen: '7k/4Q3/8/8/8/8/8/K7 w - - 0 1',
-            arrows: ['e7h7', 'a1b2']
-          },
-          {
-            kind: 'move',
-            ask: 'The black king is stuck on the last row. Bring your king closer.',
-            fen: '7k/4Q3/8/8/8/8/8/K7 w - - 0 1',
-            answers: ['a1b2', 'a1a2', 'a1b1'],
-            why: 'Your queen stays put and keeps him trapped.',
-            hint: 'Leave the queen where she is. Move your king.'
-          },
-          {
-            kind: 'choice',
-            ask: 'Your queen goes to b6. What happens?',
-            fen: 'k7/8/8/8/1Q6/8/8/K7 w - - 0 1',
-            arrows: ['b4b6'],
-            options: ['Checkmate', 'A draw'],
-            answer: 1,
-            why: 'No check and no legal move. That is stalemate.',
-            hint: 'Would the king be in check?'
-          },
-          {
-            kind: 'move',
-            ask: 'Give checkmate.',
-            fen: 'k7/2Q5/1K6/8/8/8/8/8 w - - 0 1',
-            answers: ['c7a7', 'c7b7', 'c7c8', 'c7d8'],
-            why: 'Your king guards the way out.',
-            hint: 'Your king covers a7 and b7. Give check.'
-          },
-          {
-            kind: 'move',
-            ask: 'A rook can do it too. Give checkmate.',
-            fen: '4k3/8/4K3/8/8/8/8/R7 w - - 0 1',
-            answers: ['a1a8'],
-            why: 'The kings face each other, so yours covers the way out.',
-            hint: 'Go to the last row.'
-          }
-        ]
-      },
       {
         id: 'ahead',
         name: 'Winning when ahead',
         line: 'Up pieces? Swap pieces',
         drill: 'count',
+        finish: 'queen-up',
         steps: [
           {
             kind: 'show',
@@ -668,12 +681,7 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
             why: 'The king is not in check, so this is stalemate. Always leave them a move until you can give check.', hint: 'Is the black king in check right now?'
           }
         ]
-      }
-    ]
-  },
-  {
-    name: 'Go further',
-    lessons: [
+      },
       {
         id: 'plan',
         name: 'Making a plan',
@@ -689,7 +697,7 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
           { kind: 'move', ask: 'Put the rook on the open line next to the middle.', fen: '4r1k1/pp3ppp/2p5/8/8/2P5/PP3PPP/R5K1 w - - 0 1', answers: ['a1d1'], why: 'From d1 the rook looks all the way up the board.', hint: 'Which column near the middle has no pawns at all?' },
           {
             kind: 'tap',
-            ask: 'Tap a white knight or bishop that is still asleep at home.',
+            ask: 'Tap a white knight or bishop that has not moved yet.',
             fen: 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 w - - 0 7',
             answers: ['b1', 'c1'],
             why: 'With no threats to answer, wake one of these next.', hint: 'Look along your first row.'
@@ -701,6 +709,7 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
         name: 'Simple endgames',
         line: 'King up, pawns go',
         drill: 'mixed',
+        finish: 'pawn',
         steps: [
           {
             kind: 'show',
