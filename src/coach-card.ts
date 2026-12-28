@@ -75,3 +75,5 @@ export function followMoves(list: Element, changed: boolean): void {
   list.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
   list.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
 }
+
+export const QUESTIONS = `<ol class="questions"><li>${icon('eye')}What do they want?</li><li>${icon('bolt')}Any check or capture?</li><li>${icon('shield')}Will it be safe?</li></ol>`;

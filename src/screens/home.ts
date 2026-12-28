@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { playUci } from '../board-facts.ts';
 import { Board } from '../board.ts';
+import { QUESTIONS } from '../coach-card.ts';
 import { HABITS } from '../habits.ts';
 import { habitIcon, icon, type IconName } from '../icons.ts';
 import { LEVELS } from '../opponent.ts';
@@ -54,8 +55,8 @@ export class HomeScreen implements Screen {
         game ? `Move ${chess.moveNumber()}, ${chess.turn() === game.me ? 'your' : 'their'} turn` : 'Ready when you are'
       }</p></div>${game ? link('play', 'Continue', 'main', 'play') : link(store.played() ? 'new' : 'play', 'New game', 'plain', 'play')}</div></section>
       <div class="side"><section><h2 class="${plan.done ? 'all-done' : ''}">${title}</h2><ol class="today">${plan.steps.map(step).join('')}</ol></section>
-      <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>Remember</p><b>${HABITS[work.habit].line}</b></div></div>` : ''}
-        <div class="days" role="img" aria-label="${plural(count, 'day')} of practice this week">${days.map((on, i) => `<span class="${on ? 'on' : ''}">${on ? icon('check') : ''}<small>${initial(i)}</small></span>`).join('')}</div></section></div></div>`;
+      <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>Remember</p><b>${HABITS[work.habit].line}</b></div></div>` : `<h2>Every move, ask</h2>${QUESTIONS}`}
+        ${count ? `<div class="days" role="img" aria-label="${plural(count, 'day')} of practice this week">${days.map((on, i) => `<span class="${on ? 'on' : ''}">${on ? icon('check') : ''}<small>${initial(i)}</small></span>`).join('')}</div>` : ''}</section></div></div>`;
     this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { still: true });
     this.board.set({ fen: chess.fen(), side: game?.me ?? store.settings().color, last: game?.moves.at(-1) });
   }

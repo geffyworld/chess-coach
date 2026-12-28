@@ -536,6 +536,11 @@ export const store = {
   },
   erase() {
     for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+  },
+  /** Erases everything and marks the empty data as up to date, so that nothing is moved up again next time. */
+  startOver() {
+    store.erase();
+    upgrade();
   }
 };
 

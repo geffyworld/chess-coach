@@ -802,6 +802,11 @@ nav[aria-label='Main'] a:focus-visible {
 .against > * {
   white-space: nowrap;
 }
+/* The count of moves goes under a long name, instead of cutting it off. */
+.against:has(.count) {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
 .against p {
   color: var(--soft);
   font-weight: 600;
@@ -1762,6 +1767,7 @@ cg-board square.check {
     font-size: 1.25rem;
   }
   .stage .against {
+    flex-wrap: nowrap;
     order: -2;
     min-height: 52px;
     padding-top: 4px;
@@ -2159,4 +2165,44 @@ cg-board square.check {
     animation: none !important;
     transition: none !important;
   }
+}
+/* 1 home: the three questions until there is a habit to remember */
+.week .questions{gap:14px;font-size:1.2rem}
+.week .questions svg{width:28px;height:28px}
+.home .week{align-content:space-evenly}
+.home .week:has(.questions){align-content:center}
+@media (min-width:961px) and (min-height:701px){.week .questions{gap:18px;font-size:1.3rem}}
+@media (max-width:960px),(max-height:779px){.week .questions ~ .days{display:none}}
+@media (min-width:700px) and (max-width:960px){.week .questions{grid-template-columns:repeat(3,auto);justify-content:space-between;font-size:1.05rem}}
+.about b{display:none}
+/* 2 a win fills its card */
+.stage .coach.won{align-content:safe center;justify-items:center;text-align:center;gap:10px}
+.won .say{flex-direction:column;gap:14px}
+.won .say h2{font-size:1.9rem;text-wrap:balance}
+.won .offer{width:100%}
+.stage .coach.won:has(.offer){gap:8px}
+@media (min-width:961px) and (min-height:561px){
+ .game .coach.won{min-height:300px}
+ /* 5 New game fits a 1180 x 746 iPad without scrolling */
+ .setup{gap:18px}
+}
+@media (max-width:699px){
+ .stage .coach.won::after{display:none}
+ .stage .won .say h2{font-size:1.6rem}
+ /* 3 the offer to stop is one row, always in view */
+ .coach:has(.offer) .questions{display:none}
+ .stage .offer:not(:has(.btn + .btn)){display:flex;align-items:center;justify-content:space-between;gap:12px}
+ .stage .offer:not(:has(.btn + .btn)) .btn{flex:none;white-space:nowrap}
+ /* 4 New game: five in a row, Start always in reach */
+ .setup .picks.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ .setup .picks.five .pick,.setup .picks.five .pick:nth-child(n + 4){grid-column:auto;padding:10px 2px;min-height:92px}
+ .setup .picks.five .pick img{width:40px;height:40px}
+ .setup .picks.five .pick small{display:none}
+ .about b{display:inline;color:var(--ink)}
+ .setup .start{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:2;margin:0 -14px;padding:8px 14px;background:var(--page);box-shadow:0 -1px 0 var(--line)}
+ .setup{padding-bottom:0}
+}
+@media (max-width:699px){
+ .won:has(.offer) .tile{display:none}
+ .won:has(.offer) .say h2{font-size:1.3rem}
 }

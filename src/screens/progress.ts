@@ -57,7 +57,7 @@ export class ProgressScreen implements Screen {
           ? `<section class="card focus"><div class="habit"><span>${habitIcon(work.habit)}</span><div><p>Work on this</p><b>${HABITS[work.habit].line}</b></div>${work.score.total ? `<strong>${work.score.kept} of ${work.score.total}</strong>` : ''}</div>${link(drill!.path, `Practise: ${drill!.name}`, 'main', 'target')}</section>`
           : games.length
             ? ''
-            : `<section class="card focus"><h2>Your first game sets your starting point</h2>${link('play', store.game() ? 'Continue' : 'New game', 'main', 'play')}</section>`
+            : `<section class="card focus"><h2>Play a game to see your habits</h2>${link('play', store.game() ? 'Continue' : 'New game', 'main', 'play')}</section>`
       }
       ${measures.length ? `<div class="measures">${measures.join('')}</div>` : ''}
       ${seen.length ? `<section><h2>Your habits</h2><ul class="habits">${seen.map(row).join('')}</ul></section>` : games.length ? '' : `<section><h2>Your habits</h2><ul class="habits">${scores().map(row).join('')}</ul></section>`}

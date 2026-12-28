@@ -80,8 +80,20 @@ const isCheck = (move: Move) => move.san.endsWith('+');
 const isCastle = (move: Move) => move.isKingsideCastle() || move.isQueensideCastle();
 const quietName = (move: Move) => say(move).replace(/, check(mate)?$/, '');
 
-export function study(engine: Engine, fen: string): Promise<Line[]> {
-  return engine.search(fen, { depth: DEPTH, lines: 4, movetime: LIMIT });
+export async function study(engine: Engine, fen: string): Promise<Line[]> {
+  return preferQueen(engine, fen, await engine.search(fen, { depth: DEPTH, lines: 4, movetime: LIMIT }));
+}
+
+/** Stockfish doesn't care what a pawn becomes if it is taken at once. A new player should hear "queen" unless something else is really better. */
+export async function preferQueen(engine: Engine, fen: string, lines: Line[]): Promise<Line[]> {
+  const less = (line: Line) => /[nbr]$/.test(line.pv[0]);
+  for (const step of new Set(lines.filter(less).map(l => l.pv[0].slice(0, 4)))) {
+    const queen = lines.find(l => l.pv[0] === `${step}q`) ?? (await engine.search(fen, { depth: DEPTH, only: [`${step}q`], movetime: LIMIT }))[0];
+    const others = lines.filter(l => less(l) && l.pv[0].startsWith(step));
+    if (winChance(others[0]) - winChance(queen) > SAME || (others[0].mate === 1 && queen.mate !== 1)) continue;
+    lines = [...lines.filter(l => !others.includes(l) && l !== queen), queen].sort((a, b) => b.cp - a.cp);
+  }
+  return lines;
 }
 
 function gradeOf(loss: number): Grade {

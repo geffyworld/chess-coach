@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { material, playUci } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
+import { QUESTIONS, adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
@@ -14,8 +14,6 @@ import { button, link, plural, put, tell, topRow, type App, type Screen } from '
 
 /** Quick verdicts arrive before this, and the old words stay until then. */
 const PATIENCE = 250;
-
-const QUESTIONS = `<ol class="questions"><li>${icon('eye')}What do they want?</li><li>${icon('bolt')}Any check or capture?</li><li>${icon('shield')}Will it be safe?</li></ol>`;
 
 /** Playing on from a key moment: where you came from, and how to start over. */
 interface From {
@@ -136,7 +134,7 @@ export class PlayScreen implements Screen {
     }
     const own = mode === 'own' && game.phase !== 'over';
     // While a piece hangs after a mistake, the count would mislead.
-    const points = game.phase === 'paused' || game.phase === 'judging' ? null : material(this.position(), me);
+    const points = game.phase === 'over' || game.phase === 'paused' || game.phase === 'judging' ? null : material(this.position(), me);
     const count = points === null || points === 0 ? '' : `${plural(Math.abs(points), 'point')} ${points > 0 ? 'ahead' : 'behind'}`;
     const { from } = this;
     const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
@@ -216,7 +214,7 @@ export class PlayScreen implements Screen {
   private stopHere(): string {
     const { game } = this;
     if (!game.pause || game.asking) return '';
-    const text = game.pause === 'enough' ? "That's today's play done. Carry on, or stop here." : 'This one is gone. The lesson is in the key moments.';
+    const text = game.pause === 'enough' ? "That's today's play done." : 'This one is gone. The lesson is in the key moments.';
     return `<div class="offer"><p>${text}</p><div class="row">${button('end', 'Stop and review')}</div></div>`;
   }
 

@@ -29,7 +29,7 @@ export function chanceLine({ chances, key }: Pick<FinishedGame, 'chances' | 'key
     </div><span class="hundred">100%</span><span class="fifty">50%</span><span class="zero">0%</span></figure>`;
 }
 
-/** The last review, so that you find your answers again after playing on. */
+/** The last review, so that you find your answers again after playing on. Open questions start afresh: leaving dropped their searches. */
 let kept: { id: string; trials: (Exercise | null)[] } | null = null;
 
 const placeAt = (id: string, moment: number) => `${encodeURIComponent(id)}~${moment}`;
@@ -52,7 +52,7 @@ export class ReviewScreen implements Screen {
     this.app = app;
     this.game = game;
     this.at = moment ?? 0;
-    this.trials = moment !== undefined && kept?.id === game.id ? kept.trials : game.key.map(() => null);
+    this.trials = moment !== undefined && kept?.id === game.id ? kept.trials.map(t => (t?.done ? t : null)) : game.key.map(() => null);
     kept = { id: game.id, trials: this.trials };
     if (!game.key.length) this.looking = game.moves.length;
   }

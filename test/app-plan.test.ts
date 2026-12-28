@@ -328,6 +328,13 @@ describe('saved data', () => {
     expect(store.restore(backup)).toBe('done');
     expect(store.settings().level).toBe(4);
   });
+  it('keeps the opponent you choose after erasing everything', () => {
+    upgrade();
+    store.startOver();
+    store.saveSettings({ ...store.settings(), level: 3 });
+    upgrade();
+    expect(store.settings().level).toBe(3);
+  });
   it('ignores what makes no sense', () => {
     put('today', { day: '2027-01-01', lesson: 'nothing' });
     put('skills', { guard: 7, unknown: [] });

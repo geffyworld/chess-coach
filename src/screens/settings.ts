@@ -27,7 +27,7 @@ export class SettingsScreen implements Screen {
     if (action === 'ask-erase') this.erasing = true;
     if (action === 'cancel') this.erasing = false;
     if (action === 'erase') {
-      store.erase();
+      store.startOver();
       this.erasing = false;
       this.message = 'Everything has been erased.';
     }

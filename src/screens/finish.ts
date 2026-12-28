@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { moveFrom, playUci, say } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
 import { headline, played } from '../coach-card.ts';
+import { preferQueen } from '../coach.ts';
 import { FINISHES, teachingMove, type Finish } from '../finish.ts';
 import { icon } from '../icons.ts';
 import { LEVELS, opponentMove } from '../opponent.ts';
@@ -64,6 +65,7 @@ export class FinishScreen implements Screen {
       this.state = 'mine';
     }
     if (action === 'back' && (this.state === 'mine' || this.state === 'drawn') && this.moves.length) {
+      this.turnId++;
       do {
         this.chess.undo();
         this.moves.pop();
@@ -90,12 +92,20 @@ export class FinishScreen implements Screen {
   /** For a checkmate: a move that follows the method, not just the fastest one. */
   private async lesson(): Promise<{ uci: string; reason: string | null } | null> {
     if (this.finish.goal !== 'mate') {
-      const uci = await this.best();
-      return uci ? { uci, reason: null } : null;
+      const fen = this.chess.fen();
+      try {
+        const [line] = await preferQueen(this.app.engine, fen, await this.app.engine.search(fen, { depth: 18, movetime: 700 }));
+        return line ? { uci: line.pv[0], reason: null } : null;
+      } catch {
+        this.app.engineState = 'broken';
+        return null;
+      }
     }
+    // You may move or take back before the answer comes, and it belongs to the position you asked about.
+    const asked = new Chess(this.chess.fen());
     try {
-      const lines = await this.app.engine.search(this.chess.fen(), { depth: 18, movetime: 1500, lines: 8 });
-      return lines.length ? teachingMove(this.finish, this.chess, lines) : null;
+      const lines = await this.app.engine.search(asked.fen(), { depth: 18, movetime: 1500, lines: 8 });
+      return lines.length ? teachingMove(this.finish, asked, lines) : null;
     } catch {
       this.app.engineState = 'broken';
       return null;

@@ -155,3 +155,14 @@ describe('the method in won endings', () => {
       expect(reasons.filter(Boolean).length).toBeGreaterThan(used / 2);
     });
 });
+
+describe('promotion', () => {
+  const taught = async (fen: string) => (await asked(fen)).move;
+  it('says queen when another piece is only as good', async () => {
+    expect(await taught('rnbqkbnr/2p1P2p/8/pp1p4/3P4/2N5/PPP1PPP1/1RBQKBNR w Kkq - 0 8')).toBe('e7d8q');
+    expect(await taught('rn1qkb1r/3pPnpp/b7/p6P/2Pp2P1/pP3N1B/P4P2/R1BQK2R w KQkq - 1 15')).toBe('e7d8q');
+  });
+  it('still finds the knight that is really better', async () => {
+    expect(await taught('1nb3n1/rk1P4/2q2pPb/6P1/1p2p3/p1NQP1pR/3PK3/5B2 w - - 1 33')).toBe('d7d8n');
+  });
+});
