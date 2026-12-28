@@ -6,6 +6,9 @@ import type { DrillId } from './drills.ts';
 import { browserEngine } from './engine.ts';
 import { icon, type IconName } from './icons.ts';
 import { LESSONS } from './lessons.ts';
+import { FINISHES } from './finish.ts';
+import { Game } from './game.ts';
+import { FinishScreen } from './screens/finish.ts';
 import { HomeScreen } from './screens/home.ts';
 import { DrillsScreen, LessonsScreen, RulesScreen } from './screens/lists.ts';
 import { NewGameScreen } from './screens/new-game.ts';
@@ -13,9 +16,10 @@ import { PlayScreen } from './screens/play.ts';
 import { ProgressScreen } from './screens/progress.ts';
 import { openReview } from './screens/review.ts';
 import { SettingsScreen } from './screens/settings.ts';
-import { LessonScreen, openDrill } from './screens/work.ts';
-import { store } from './store.ts';
-import type { App, Screen } from './ui.ts';
+import { CheckupScreen, LessonScreen, WarmupScreen, openDrill } from './screens/work.ts';
+import { unlockSound } from './sound.ts';
+import { day, store, upgrade, whenFull } from './store.ts';
+import { button, link, type App, type Screen } from './ui.ts';
 
 const MENU: { tab: Screen['tab']; path: string; name: string; icon: IconName }[] = [
   { tab: 'home', path: '', name: 'Home', icon: 'home' },
@@ -26,10 +30,12 @@ const MENU: { tab: Screen['tab']; path: string; name: string; icon: IconName }[]
   { tab: 'settings', path: 'settings', name: 'Settings', icon: 'gear' }
 ];
 
+upgrade();
+
 const shell = document.querySelector<HTMLElement>('#app')!;
 shell.innerHTML = `<nav aria-label="Main"><img src="pieces/wn.svg" alt="">${MENU.map(
   m => `<a href="#/${m.path}" data-tab="${m.tab}">${icon(m.icon)}${m.name}</a>`
-).join('')}</nav><main></main>`;
+).join('')}</nav><div class="full" role="status"></div><main></main>`;
 let root = shell.querySelector<HTMLElement>('main')!;
 let screen: Screen | null = null;
 
@@ -39,7 +45,7 @@ const app: App = {
     app.redraw();
   }),
   engineState: 'loading',
-  redraw: () => screen?.draw(root),
+  redraw: () => show(),
   go(path) {
     if (location.hash === `#/${path}`) open();
     else location.hash = `#/${path}`;
@@ -58,7 +64,12 @@ function find(name: string, id: string): Screen | null {
     case '':
       return new HomeScreen();
     case 'play': {
-      const game = store.game();
+      let game = store.game();
+      if (!game && !store.played()) {
+        // The very first game starts at once, with the easiest opponent and the most help.
+        game = Game.fresh(store.settings());
+        store.saveGame(game);
+      }
       return game ? new PlayScreen(app, game) : new NewGameScreen(app);
     }
     case 'new':
@@ -75,6 +86,14 @@ function find(name: string, id: string): Screen | null {
       return new DrillsScreen();
     case 'drill':
       return openDrill(app, id as DrillId);
+    case 'warmup':
+      return new WarmupScreen(app);
+    case 'checkup':
+      return new CheckupScreen(app);
+    case 'finish': {
+      const finish = FINISHES.find(f => f.id === id);
+      return finish ? new FinishScreen(app, finish) : null;
+    }
     case 'progress':
       return new ProgressScreen();
     case 'review':
@@ -86,7 +105,21 @@ function find(name: string, id: string): Screen | null {
 }
 
 /** Where to go when a page no longer exists, such as a round with no mistakes left. */
-const INSTEAD: Record<string, string> = { new: 'play', lesson: 'lessons', drill: 'drills', review: 'progress' };
+const INSTEAD: Record<string, string> = { new: 'play', lesson: 'lessons', drill: 'drills', finish: 'drills', review: 'progress' };
+
+/** Draws the screen. If that goes wrong, you can still get out. */
+function show(): void {
+  try {
+    screen?.draw(root);
+  } catch (error) {
+    console.error(error);
+    root.innerHTML = `<div class="page narrow"><h1 tabindex="-1">Something went wrong</h1><div class="row">${button('reload-app', 'Reload', 'main', { icon: 'again' })}${link('settings', 'Settings', 'plain', 'gear')}</div></div>`;
+  }
+}
+
+/** The day the screen was opened, so that an app left open overnight starts a new day. */
+let opened = day();
+let first = true;
 
 function open(): void {
   const [name = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/');
@@ -94,6 +127,7 @@ function open(): void {
   if (!next) return location.replace(`#/${INSTEAD[name] ?? ''}`);
   screen?.close?.();
   screen = next;
+  opened = day();
   // A new element drops whatever the last screen had attached.
   const fresh = document.createElement('main');
   root.replaceWith(fresh);
@@ -103,15 +137,34 @@ function open(): void {
     if (item.dataset.tab === next.tab) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
-  next.draw(root);
+  show();
   scrollTo(0, 0);
+  if (!first) root.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+  first = false;
 }
 
 shell.addEventListener('click', event => {
-  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
-  if (target) screen?.act?.(target.dataset.act!, target.dataset.value ?? '');
+  const target = event.target as HTMLElement;
+  // Tapping the page you are on opens it afresh.
+  const a = target.closest<HTMLAnchorElement>('a[href^="#/"]');
+  if (a && a.hash === (location.hash || '#/')) {
+    event.preventDefault();
+    return open();
+  }
+  const button = target.closest<HTMLElement>('[data-act]');
+  if (button?.dataset.act === 'reload-app') location.reload();
+  else if (button) screen?.act?.(button.dataset.act!, button.dataset.value ?? '');
 });
+addEventListener('pointerdown', unlockSound);
+addEventListener('keydown', unlockSound);
 addEventListener('hashchange', open);
+document.addEventListener('visibilitychange', () => {
+  const list = screen && ['home', 'drills', 'progress'].includes(screen.tab) && root.querySelector('.page');
+  if (document.visibilityState === 'visible' && list && opened !== day()) open();
+});
+whenFull(() => {
+  shell.querySelector('.full')!.innerHTML = `<p class="notice">This device is out of space. ${link('settings', 'Save a backup', 'plain')}</p>`;
+});
 open();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => undefined);

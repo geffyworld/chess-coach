@@ -2,9 +2,11 @@
 import { Chess } from 'chess.js';
 import { hint, isSlip, judge, study, type Advice, type Hint } from './coach.ts';
 import { playUci } from './board-facts.ts';
+import type { HabitId } from './habits.ts';
 import type { Engine, Line } from './engine.ts';
 import { LEVELS, opponentMove } from './opponent.ts';
 import { keyMoments } from './moments.ts';
+import { play as sound } from './sound.ts';
 import { store, type FinishedGame, type Note, type Result, type SavedGame, type Settings } from './store.ts';
 
 /** mine: your turn. judging: the coach is checking your move. paused: a mistake you may take back. */
@@ -18,6 +20,10 @@ export class Game {
   phase: Phase = 'mine';
   advice: Advice | null = null;
   hint: Hint | null = null;
+  /** The coach is asking what their last move wants. `chosen` is the square you tapped, or 'none'. */
+  question: { square: string | null; chosen: string | null } | null = null;
+  /** What they played after a mistake that you let stand. */
+  answer: 'took it' | 'missed it' | null = null;
   /** The person asked to see the suggested move. */
   revealed = false;
   /** Set once the game is over. */
@@ -30,12 +36,15 @@ export class Game {
   /** Goes up whenever the position changes, so that late answers from the engine are dropped. */
   private turnId = 0;
   private retrying = false;
+  /** False while a piece is picked up, so that a question never interrupts a move. */
+  private idle: () => boolean;
 
-  constructor(engine: Engine, saved: SavedGame, changed: () => void, failed: () => void) {
+  constructor(engine: Engine, saved: SavedGame, changed: () => void, failed: () => void, idle: () => boolean = () => true) {
     this.engine = engine;
     this.saved = saved;
     this.changed = changed;
     this.failed = failed;
+    this.idle = idle;
     for (const uci of saved.moves) playUci(this.chess, uci);
   }
 
@@ -46,7 +55,7 @@ export class Game {
   start(): void {
     // You left while the coach was offering to take a mistake back.
     const last = this.noteAt(this.saved.moves.length - 1);
-    if (last && this.saved.mode !== 'own' && isSlip(last.advice.grade) && !this.chess.isGameOver()) {
+    if (last && this.saved.mode !== 'own' && last.advice.pause && !this.chess.isGameOver()) {
       this.advice = last.advice;
       this.phase = 'paused';
       return;
@@ -71,8 +80,24 @@ export class Game {
   }
 
   play(uci: string): void {
-    if (this.phase !== 'mine') return;
+    if (this.phase !== 'mine' || this.asking) return;
     void this.guard(() => this.playMine(uci));
+  }
+
+  /** Waiting for you to say what they are after. */
+  get asking(): boolean {
+    return !!this.question && this.question.chosen === null;
+  }
+
+  /** Your answer to "What does their last move want?" */
+  reply(square: string): void {
+    if (!this.asking) return;
+    if (square !== 'none' && this.chess.get(square as never)?.color !== this.saved.me) return;
+    this.question!.chosen = square;
+    const right = square === (this.question!.square ?? 'none');
+    store.record('threat', right);
+    sound(right ? 'right' : 'wrong');
+    this.changed();
   }
 
   askForHint(): void {
@@ -99,6 +124,7 @@ export class Game {
     if (this.chess.turn() !== this.saved.me) this.undo();
     for (const note of this.saved.notes) if (note.ply >= this.saved.moves.length) note.undone = true;
     this.advice = null;
+    this.answer = null;
     this.retrying = true;
     void this.nextTurn();
   }
@@ -109,8 +135,9 @@ export class Game {
   }
 
   private push(uci: string): void {
-    playUci(this.chess, uci);
+    const move = playUci(this.chess, uci);
     this.saved.moves.push(uci);
+    sound(move.captured ? 'capture' : 'move');
   }
 
   private async guard(job: () => Promise<void>): Promise<void> {
@@ -126,6 +153,15 @@ export class Game {
     const { me, level, mode, moves, notes } = this.saved;
     const kept = notes.filter(n => !n.undone);
     const key = kept.length ? keyMoments(notes) : [];
+    // A first try says what you would have done, even if you took it back.
+    const free = notes.filter(n => n.free);
+    const slips: FinishedGame['slips'] = {};
+    const counted = new Set<number>();
+    for (const { ply, advice } of notes) {
+      if (!advice.habit || !isSlip(advice.grade) || counted.has(ply)) continue;
+      counted.add(ply);
+      slips[advice.habit] = (slips[advice.habit] ?? 0) + 1;
+    }
     this.phase = 'over';
     this.finished = {
       id: new Date().toISOString(),
@@ -137,14 +173,18 @@ export class Game {
       judged: kept.length,
       good: kept.filter(n => !isSlip(n.advice.grade)).length,
       chances: kept.map(n => ({ ply: n.ply, after: Math.round(n.advice.after) })),
-      key
+      key,
+      free: free.length,
+      given: free.filter(({ advice }) => advice.given >= 2 || (advice.before > 0 && advice.after === 0)).length,
+      slips
     };
     store.saveGame(null);
     if (kept.length) {
       store.addGame(this.finished);
-      store.addMistakes(key.filter(n => isSlip(n.advice.grade)));
+      store.addMistakes(notes.filter(n => isSlip(n.advice.grade)));
       if (result !== 'stopped') store.didToday({ game: true });
     }
+    if (result === 'win') sound('win');
     this.changed();
   }
 
@@ -152,6 +192,7 @@ export class Game {
     return this.guard(async () => {
       const id = ++this.turnId;
       this.hint = null;
+      this.question = null;
       this.revealed = false;
       store.saveGame(this.saved);
       if (this.chess.isGameOver()) {
@@ -164,12 +205,15 @@ export class Game {
         this.lines = study(this.engine, this.chess.fen());
         this.changed();
         if (this.saved.mode === 'guide') await this.loadHint();
+        else if (this.saved.mode === 'think') await this.ask(id);
         return;
       }
       this.phase = 'theirs';
       this.changed();
-      const [uci] = await Promise.all([opponentMove(this.engine, this.chess.fen(), LEVELS[this.saved.level]), wait(600)]);
+      const [uci] = await Promise.all([opponentMove(this.engine, this.chess.fen(), LEVELS[this.saved.level], { last: this.saved.moves.at(-2) }), wait(600)]);
       if (id !== this.turnId) return;
+      const { advice } = this;
+      this.answer = advice?.reply && isSlip(advice.grade) ? (uci === advice.reply ? 'took it' : 'missed it') : null;
       this.push(uci);
       await this.nextTurn();
     });
@@ -184,27 +228,51 @@ export class Game {
     this.changed();
   }
 
+  /** Now and then, asks you to find their threat before you move. Sometimes there is none. */
+  private async ask(id: number): Promise<void> {
+    const ply = this.saved.moves.length;
+    const asked = this.saved.asked ?? { ply: -9, times: 0 };
+    if (this.retrying || ply < 4 || asked.times >= 4 || ply - asked.ply < 4 || this.chess.isCheck()) return;
+    const { threat, threatMove } = await hint(this.engine, this.chess.fen(), await this.lines!);
+    if (id !== this.turnId || this.phase !== 'mine' || this.hint || !this.idle()) return;
+    const square = threatMove?.slice(2, 4) ?? null;
+    // A threat of checkmate has no single piece to tap, and quiet positions only come up now and then.
+    if (threat ? !this.chess.get(square as never) || threat.includes('checkmate') : Math.random() > 0.15) return;
+    this.saved.asked = { ply, times: asked.times + 1 };
+    this.question = { square, chosen: null };
+    this.threat = !threat ? null : { text: threat, move: threatMove! };
+    this.changed();
+  }
+
+  /** What they threaten, once you have answered the question about it. */
+  threat: { text: string; move: string } | null = null;
+
   private async playMine(uci: string): Promise<void> {
     const id = ++this.turnId;
     const fen = this.chess.fen();
     const lines = this.lines!;
     // A move the coach had already shown says nothing about what you would have found.
     const counts = !this.retrying && !this.revealed;
+    // A hint gives away the habit it names, and a threat it points out gives away the danger.
+    const told: (string | null)[] = this.hint ? [this.hint.habit, ...(this.hint.threat ? ['threat', 'guard'] : [])] : this.question ? ['threat', 'guard'] : [];
+    const free = counts && !this.hint?.threat && !this.question;
+    if (!this.retrying) store.didMove();
     this.retrying = false;
     this.push(uci);
     this.phase = 'judging';
     this.advice = null;
+    this.answer = null;
+    this.question = null;
     this.changed();
 
     const advice = await judge(this.engine, fen, await lines, uci);
     if (id !== this.turnId) return;
     this.revealed = false;
-    const slip = isSlip(advice.grade);
-    if (counts && advice.habit) store.record(advice.habit, !slip);
-    this.saved.notes.push({ ply: this.saved.moves.length - 1, fen, move: uci, advice });
+    if (counts) for (const [habit, kept] of Object.entries(advice.chance)) if (!told.includes(habit)) store.record(habit as HabitId, kept);
+    this.saved.notes.push({ ply: this.saved.moves.length - 1, fen, move: uci, advice, free });
     if (this.saved.mode !== 'own') {
       this.advice = advice;
-      if (slip && !this.chess.isGameOver()) {
+      if (advice.pause && !this.chess.isGameOver()) {
         store.saveGame(this.saved);
         this.phase = 'paused';
         this.changed();

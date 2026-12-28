@@ -1,13 +1,14 @@
 /* Setting up a new game. */
 import { Game } from '../game.ts';
 import { LEVELS } from '../opponent.ts';
+import { offer } from '../plan.ts';
 import { store, type Mode } from '../store.ts';
-import { button, type App, type Screen } from '../ui.ts';
+import { button, put, type App, type Screen } from '../ui.ts';
 
 export const MODES: { id: Mode; name: string; about: string }[] = [
-  { id: 'guide', name: 'Guide me', about: 'A nudge before each move and a tip after it' },
-  { id: 'think', name: 'Think first', about: 'A tip after each move, and hints when you ask' },
-  { id: 'own', name: 'On my own', about: 'No help until the game ends' }
+  { id: 'guide', name: 'Guide me', about: 'Help before and after each move' },
+  { id: 'think', name: 'Think first', about: 'Help after each move' },
+  { id: 'own', name: 'On my own', about: 'No help until the end' }
 ];
 
 const pick = (action: string, value: string, on: boolean, inside: string) =>
@@ -17,6 +18,7 @@ export class NewGameScreen implements Screen {
   readonly tab = 'play';
   readonly title = 'New game';
   private app: App;
+  private ready = false;
 
   constructor(app: App) {
     this.app = app;
@@ -36,12 +38,19 @@ export class NewGameScreen implements Screen {
 
   draw(root: HTMLElement): void {
     const { level, mode, color } = store.settings();
-    root.innerHTML = `<div class="page setup"><h1>New game</h1>
-      <section><h2>Opponent</h2><div class="picks four">${LEVELS.map((l, i) =>
-        pick('level', String(i), level === i, `<img src="pieces/b${'pnrq'[i]}.svg" alt="">${l.name}`)
-      ).join('')}</div></section>
-      <section><h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>`)).join('')}</div></section>
-      <section><h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', '<img src="pieces/wk.svg" alt="">White')}${pick('color', 'b', color === 'b', '<img src="pieces/bk.svg" alt="">Black')}</div></section>
-      ${button('start', 'Start game', 'main', { icon: 'play' })}</div>`;
+    if (!this.ready) {
+      this.ready = true;
+      root.innerHTML = '<div class="page setup"><h1 tabindex="-1">New game</h1><section class="who"></section><section class="how"></section><section class="side-of"></section><div class="start"></div></div>';
+    }
+    const next = offer();
+    const tag = (on: boolean) => (on ? '<em class="next">Try this next</em>' : '');
+    put(
+      root,
+      '.who',
+      `<h2>Opponent</h2><div class="picks four">${LEVELS.map((l, i) => pick('level', String(i), level === i, `<img src="pieces/b${'pnrq'[i]}.svg" alt="">${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about">${LEVELS[level].about}</p>`
+    );
+    put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id)}`)).join('')}</div>`);
+    put(root, '.side-of', `<h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', '<img src="pieces/wk.svg" alt="">White')}${pick('color', 'b', color === 'b', '<img src="pieces/bk.svg" alt="">Black')}</div>`);
+    put(root, '.start', button('start', 'Start game', 'main', { icon: 'play' }));
   }
 }

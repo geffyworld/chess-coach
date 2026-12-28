@@ -1,19 +1,22 @@
-/* Going over a finished game, one key moment at a time. */
+/* Going over a finished game, one key moment at a time. You look for the better move before you see it. */
 import { Chess } from 'chess.js';
 import { moveFrom, playUci, say } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
 import { adviceCard, followMoves, headline, mark, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
 import { Exercise, mistakeTask } from '../exercise.ts';
+import { HABITS, type HabitId } from '../habits.ts';
 import { icon } from '../icons.ts';
 import { store, type FinishedGame, type Note } from '../store.ts';
-import { button, link, put, toTop, type App, type Screen } from '../ui.ts';
+import { button, link, plural, put, tell, topRow, toTop, type App, type Screen } from '../ui.ts';
 import { RESULT } from './play.ts';
 
 const W = 300;
 const H = 76;
+/** More moments than this don't fit side by side. */
+const ROW = 5;
 
-/** Your winning chance after each of your moves, with a button on every key moment. */
+/** Your winning chance after each of your moves, with a dot on every key moment. */
 export function chanceLine({ chances, key }: Pick<FinishedGame, 'chances' | 'key'>, on: number): string {
   if (chances.length < 3) return '';
   const end = chances.at(-1)!.ply || 1;
@@ -33,11 +36,14 @@ export class ReviewScreen implements Screen {
   private board: Board | null = null;
   private at = 0;
   private looking: number | null = null;
-  private trial: Exercise | null = null;
+  /** One question for every slip. They keep their answers when you go back to them. */
+  private trials: (Exercise | null)[];
+  private ending = false;
 
   constructor(app: App, game: FinishedGame) {
     this.app = app;
     this.game = game;
+    this.trials = game.key.map(() => null);
     if (!game.key.length) this.looking = game.moves.length;
   }
 
@@ -48,43 +54,84 @@ export class ReviewScreen implements Screen {
   act(action: string, value: string): void {
     if (action === 'moment') this.show(Number(value));
     if (action === 'next') this.show(this.at + 1);
-    if (action === 'look') {
-      this.looking = Number(value);
-      this.trial = null;
-    }
-    if (action === 'try') this.trial = new Exercise(mistakeTask(this.app.engine, this.game.key[this.at]), () => this.app.redraw());
+    if (action === 'look') this.looking = Number(value);
     if (action === 'show') this.trial?.show();
     this.app.redraw();
     if (action !== 'show') toTop();
   }
 
   private show(index: number): void {
-    this.at = index;
     this.looking = null;
-    this.trial = null;
+    this.ending = index >= this.game.key.length;
+    if (this.ending) return this.finish();
+    this.at = index;
+  }
+
+  private get trial(): Exercise | null {
+    return this.trials[this.at];
+  }
+
+  private isSlip = (note: Note) => isSlip(note.advice.grade) && !!note.advice.betterMove;
+
+  private finish(): void {
+    store.fixGame(this.game.id, this.trials.filter(t => t?.clean).length);
+    const habit = this.lesson();
+    if (habit) store.saveFocus(habit);
+  }
+
+  /** The habit that slipped most in this game. */
+  private lesson(): HabitId | null {
+    const count = this.counts();
+    const cost = (id: HabitId) => this.game.key.filter(n => n.advice.habit === id).reduce((sum, n) => sum + n.advice.loss, 0);
+    return (Object.keys(count) as HabitId[]).filter(id => id in HABITS).sort((a, b) => count[b]! - count[a]! || cost(b) - cost(a))[0] ?? null;
+  }
+
+  private counts(): Partial<Record<HabitId, number>> {
+    if (this.game.slips) return this.game.slips;
+    const count: Partial<Record<HabitId, number>> = {};
+    for (const { advice } of this.game.key) if (advice.habit && isSlip(advice.grade)) count[advice.habit] = (count[advice.habit] ?? 0) + 1;
+    return count;
   }
 
   draw(root: HTMLElement): void {
     const { game, at, looking } = this;
     if (!this.board) {
-      const share = game.judged ? `${game.good} of ${game.judged} good moves` : '';
+      const share = game.judged ? `${game.good} of ${game.judged} good` : '';
       root.innerHTML = `<div class="stage review"><div class="boardbox"></div><aside aria-label="Review">
-        <div class="against"><h1>${RESULT[game.result]}</h1><p>${share}</p></div><div class="graph"></div><nav class="steps" aria-label="Key moments"></nav>
+        <div class="against">${topRow('progress', `<h1 tabindex="-1">${RESULT[game.result]}</h1><p>${share}</p>`)}</div><div class="graph"></div><nav class="steps" aria-label="Key moments"></nav>
         <section class="card coach" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { onMove: uci => void this.trial?.answer(uci) });
+      // The dots are small, so a tap anywhere on the chart finds the nearest one.
+      root.querySelector('.graph')!.addEventListener('click', event => {
+        const { clientX, clientY } = event as MouseEvent;
+        const near = [...root.querySelectorAll<HTMLElement>('.plot button')]
+          .map(dot => ({ dot, box: dot.getBoundingClientRect() }))
+          .map(({ dot, box }) => ({ dot, far: Math.hypot(box.x + box.width / 2 - clientX, box.y + box.height / 2 - clientY) }))
+          .sort((a, b) => a.far - b.far)[0];
+        event.stopPropagation();
+        if (near) this.act('moment', near.dot.dataset.value!);
+      });
     }
-    const on = looking === null ? at : -1;
+    if (looking === null && !this.ending && !this.trial && this.isSlip(game.key[at]) && this.app.engineState !== 'broken')
+      this.trials[at] = new Exercise(mistakeTask(this.app.engine, game.key[at]), () => this.app.redraw());
+    const on = looking === null && !this.ending ? at : -1;
     put(root, '.graph', chanceLine(game, on));
-    put(
-      root,
-      '.steps',
-      game.key.map((n, i) => `<button data-act="moment" data-value="${i}" ${on === i ? 'aria-current="true"' : ''} aria-label="Moment ${i + 1}">${i + 1}${mark(n.advice.grade)}</button>`).join('')
-    );
-    put(root, '.coach', this.card());
-    const list = tracker(game.moves, ply => this.gradeAt(ply), looking ?? game.key[at].ply + 1);
-    if (put(root, '.movebox', list)) followMoves(root.querySelector('.movebox')!);
+    put(root, '.steps', this.steps(on));
+    tell(root, '.coach', this.card());
     put(root, '.actions', this.actions());
+    const list = tracker(game.moves, ply => this.gradeAt(ply), looking ?? (this.ending ? game.moves.length : game.key[at].ply + 1));
+    if (put(root, '.movebox', list)) followMoves(root.querySelector('.movebox')!);
     this.board.set(this.view());
+  }
+
+  private steps(on: number): string {
+    const { key } = this.game;
+    if (!key.length) return '';
+    if (key.length <= ROW)
+      return key.map((n, i) => `<button data-act="moment" data-value="${i}" ${on === i ? 'aria-current="true"' : ''} aria-label="Moment ${i + 1}">${i + 1}${mark(n.advice.grade)}</button>`).join('');
+    const go = (to: number, name: 'back' | 'next', label: string) =>
+      `<button class="arrow" data-act="moment" data-value="${to}" aria-label="${label}" ${to < 0 || to >= key.length ? 'disabled' : ''}>${icon(name)}</button>`;
+    return `${go(this.at - 1, 'back', 'Previous moment')}<b>${this.at + 1} of ${key.length}</b>${go(this.at + 1, 'next', 'Next moment')}`;
   }
 
   private gradeAt(ply: number) {
@@ -93,24 +140,19 @@ export class ReviewScreen implements Screen {
 
   private view(): BoardState {
     const { game, looking, trial } = this;
-    if (trial) return trial.board();
-    if (looking !== null) {
+    if (looking !== null || this.ending) {
       const chess = new Chess();
-      for (const uci of game.moves.slice(0, looking)) playUci(chess, uci);
-      return { fen: chess.fen(), side: game.me, last: game.moves[looking - 1] };
+      const shown = looking ?? game.moves.length;
+      for (const uci of game.moves.slice(0, shown)) playUci(chess, uci);
+      return { fen: chess.fen(), side: game.me, last: game.moves[shown - 1] };
     }
+    if (trial) return trial.board();
     const { fen, move, advice } = game.key[this.at];
-    if (!isSlip(advice.grade)) return { fen, side: game.me, arrows: [{ move, color: 'green' }] };
-    return {
-      fen,
-      side: game.me,
-      arrows: [{ move, color: 'red' }, ...(advice.betterMove ? [{ move: advice.betterMove, color: 'green' as const }] : [])]
-    };
+    return { fen, side: game.me, arrows: [{ move, color: isSlip(advice.grade) ? 'red' : 'green' }] };
   }
 
   private card(): string {
     const { game, looking, trial } = this;
-    if (trial) return `<div class="panel">${trial.panel()}</div>`;
     if (looking !== null) {
       if (!looking) return headline('No moves', icon('eye'));
       const chess = new Chess();
@@ -118,8 +160,25 @@ export class ReviewScreen implements Screen {
       const move = chess.history({ verbose: true }).at(-1)!;
       return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', `${move.color === game.me ? 'You' : 'They'} played ${say(move)}`);
     }
+    if (this.ending) return this.summary();
     const note = game.key[this.at];
-    return adviceCard(note.advice, true, `Move ${Math.floor(note.ply / 2) + 1}: ${this.played(note)}`);
+    const under = `Move ${Math.floor(note.ply / 2) + 1}: ${this.played(note)}`;
+    if (!trial) return adviceCard(note.advice, true, under);
+    if (trial.state === 'right') return `${headline('You fixed it', icon('check'), 'good', under)}<p>${trial.why}</p><p>${note.advice.why}</p>`;
+    if (trial.done) return adviceCard(note.advice, true, under);
+    if (trial.state === 'checking') return `${headline('Find a better move', icon('target'), 'plain', under)}<p class="thinking">Checking your move</p>`;
+    const again = trial.state === 'wrong' ? `<p class="better"><b>Not that one.</b> ${trial.why}</p>` : '';
+    return `${headline('Find a better move', icon('target'), 'plain', under)}${again || (note.advice.reply ? `<p>${note.advice.why}</p>` : '')}`;
+  }
+
+  private summary(): string {
+    const habit = this.lesson();
+    const slips = this.trials.filter(Boolean);
+    const fixed = slips.filter(t => t!.clean).length;
+    const score = slips.length ? `<p class="under">You fixed ${fixed} of ${slips.length}</p>` : '';
+    if (!habit) return `<div class="takeaway"><span class="disc">${icon('star')}</span><p>Next game, remember</p><h2>${HABITS.threat.name}</h2>${score}</div>`;
+    const times = this.counts()[habit]!;
+    return `<div class="takeaway"><span class="disc blue">${icon('star')}</span><p>Next game, remember</p><h2>${HABITS[habit].line}</h2><p>This slipped ${times === 1 ? 'once' : plural(times, 'time')}.</p>${score}</div>`;
   }
 
   private played(note: Note): string {
@@ -128,14 +187,14 @@ export class ReviewScreen implements Screen {
 
   private actions(): string {
     const { game, at, looking, trial } = this;
-    const more = at + 1 < game.key.length;
     if (looking !== null && game.key.length) return button('moment', 'Back to key moments', 'main', { value: String(at) });
     if (looking !== null) return link('new', 'New game', 'main', 'play');
-    const next = more ? button('next', 'Next moment', 'main', { icon: 'forward' }) : link('new', 'New game', 'main', 'play');
-    if (trial) return trial.done ? next : trial.state === 'asking' ? button('show', 'Show me', 'plain', { icon: 'eye' }) : '';
-    const { advice } = game.key[at];
-    const retry = isSlip(advice.grade) && advice.betterMove && this.app.engineState === 'ready';
-    return next + (retry ? button('try', 'Try it again', 'plain', { icon: 'again' }) : '') + (more ? '' : link('', 'Home', 'plain', 'home'));
+    if (this.ending) {
+      const habit = this.lesson();
+      return link('new', 'New game', habit ? 'plain' : 'main', 'play') + (habit ? link(`drill/${HABITS[habit].drill}`, 'Practise this', 'main', 'target') : '');
+    }
+    if (trial && !trial.done) return button('show', 'Show me', 'plain', { icon: 'eye' });
+    return button('next', at + 1 < game.key.length ? 'Next moment' : 'What to remember', 'main', { icon: 'forward' });
   }
 }
 

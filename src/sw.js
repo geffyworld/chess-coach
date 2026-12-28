@@ -33,14 +33,12 @@ self.addEventListener('fetch', event => {
   event.respondWith(request.mode === 'navigate' ? page(request) : file(request));
 });
 
-/** The newest page if it arrives quickly, otherwise the saved one. */
+/** The saved page, so that it always matches the saved files. A new version is fetched behind it and used next time. */
 async function page(request) {
-  const saved = await caches.match('./', { ignoreVary: true });
-  if (!saved) return fetch(request);
-  const late = new Promise(resolve => setTimeout(() => resolve(saved), 3000));
-  return Promise.race([fetch(request).then(answer => (answer.ok ? answer : saved), () => saved), late]);
+  const app = await caches.open(APP);
+  return (await app.match('./', { ignoreVary: true })) ?? fetch(request);
 }
 
 async function file(request) {
-  return (await caches.match(request, { ignoreSearch: true, ignoreVary: true })) ?? fetch(request);
+  return (await (await caches.open(APP)).match(request, { ignoreSearch: true, ignoreVary: true })) ?? (await caches.match(request, { ignoreSearch: true, ignoreVary: true })) ?? fetch(request);
 }

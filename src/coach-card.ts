@@ -6,7 +6,7 @@ import { HABITS } from './habits.ts';
 import { habitIcon, icon, type IconName } from './icons.ts';
 import { cap } from './ui.ts';
 
-export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'good' | 'plain' = 'plain', under = '') =>
+export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'good' | 'plain' | 'won' = 'plain', under = '') =>
   `<header class="say ${tone}"><span class="tile">${tile}</span><div><h2>${title}</h2>${under ? `<p class="under">${under}</p>` : ''}</div></header>`;
 
 export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
@@ -23,11 +23,18 @@ export function chance(advice: Advice): string {
 /** The explanation already names the better move. */
 const told = ({ why, better }: Advice) => why.toLowerCase().includes(better!.toLowerCase().replace(/, check(mate)?$/, ''));
 
-export function adviceCard(advice: Advice, showBetter: boolean, under = GRADE_NAME[advice.grade]): string {
+/** The better move and why it is good. */
+export function betterLine(advice: Advice): string {
+  const reason = advice.reason ? ` ${advice.reason}` : '';
+  if (!advice.better) return '';
+  if (told(advice)) return reason ? `<p class="better">${reason.trim()}</p>` : '';
+  return `<p class="better"><b>${advice.grade === 'good' ? 'Even stronger' : 'Better'}:</b> ${advice.better}.${reason}</p>`;
+}
+
+export function adviceCard(advice: Advice, showBetter: boolean, under = GRADE_NAME[advice.grade], after = ''): string {
   const { habit, grade } = advice;
   const title = habit ? HABITS[habit].line : grade === 'best' || grade === 'good' ? 'Solid move' : 'There was something stronger';
-  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}</p>
-    ${showBetter && advice.better && !told(advice) ? `<p class="better"><b>${grade === 'good' ? 'Even stronger' : 'Better'}:</b> ${advice.better}.</p>` : ''}${chance(advice)}`;
+  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}${after}</p>${showBetter ? betterLine(advice) : ''}${chance(advice)}`;
 }
 
 const MARK: Record<Grade, [IconName, string]> = { best: ['star', 'Best move'], good: ['check', 'Good'], weak: ['alert', 'Could be better'], bad: ['cross', 'Mistake'] };
@@ -40,20 +47,20 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
     const move = playUci(chess, uci);
     const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? 'takes ' : ''}${move.to}${move.promotion ? `, ${NAME[move.promotion]}` : ''}`;
     const g = grade(ply);
-    const sign = move.san.endsWith('#') ? '#' : move.san.endsWith('+') ? '+' : '';
-    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}">${text}${sign}${g ? mark(g) : ''}</button>`;
+    const sign = move.san.endsWith('#') ? '<em>mate</em>' : move.san.endsWith('+') ? '<em>check</em>' : '';
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${sign}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
   for (let i = 0; i < cells.length; i += 2) rows.push(`<li><span>${i / 2 + 1}</span>${cells[i]}${cells[i + 1] ?? ''}</li>`);
   return rows.length ? `<ol class="moves">${rows.join('')}</ol>` : '';
 }
 
-/** Keeps the newest or chosen move in sight without moving the page. */
+/** Keeps the newest or chosen move in the middle of the list without moving the page. */
 export function followMoves(list: Element): void {
   const row = (list.querySelector('[aria-current]') ?? list.querySelector('li:last-child button:last-child'))?.closest('li');
   if (!row) return;
   const box = list.getBoundingClientRect();
   const at = row.getBoundingClientRect();
-  if (at.bottom > box.bottom || at.top < box.top) list.scrollTop += at.bottom - box.bottom;
-  if (at.right > box.right || at.left < box.left) list.scrollLeft += at.right - box.right;
+  list.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+  list.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
 }

@@ -1,13 +1,17 @@
 import { Chess } from 'chess.js';
 import { playUci } from '../board-facts.ts';
 import { Board } from '../board.ts';
-import { DRILLS } from '../drills.ts';
 import { HABITS } from '../habits.ts';
 import { habitIcon, icon, type IconName } from '../icons.ts';
 import { LEVELS } from '../opponent.ts';
-import { strongest, todayPlan } from '../plan.ts';
+import { focus, todayPlan, week, type PlanStep } from '../plan.ts';
 import { store } from '../store.ts';
-import { escape, link, meter, type Screen } from '../ui.ts';
+import { escape, link, plural, type Screen } from '../ui.ts';
+
+const ICON: Record<PlanStep['id'], IconName> = { warmup: 'sun', checkup: 'chart', lesson: 'book', drill: 'target', play: 'play' };
+const DAY = 'SMTWTFS';
+/** Steps you have already seen finished, so that each tick is drawn only once. */
+const celebrated = new Set<string>();
 
 export class HomeScreen implements Screen {
   readonly tab = 'home';
@@ -27,32 +31,31 @@ export class HomeScreen implements Screen {
     const hour = new Date().getHours();
     const greeting = hour < 5 || hour >= 18 ? 'Good evening' : hour < 12 ? 'Good morning' : 'Good afternoon';
     const plan = todayPlan();
-    const best = strongest();
+    const work = focus();
+    const days = week();
+    const count = days.filter(Boolean).length;
+    // One blue button at a time: the game in progress, or the next step.
+    const next = game ? null : plan.steps.find(s => !s.done);
+    const today = store.today().day;
 
-    let started = false;
-    const step = (done: boolean, label: string, name: IconName, path: string) => {
-      const now = !done && !started;
-      if (now) started = true;
-      return `<li class="${done ? 'done' : now ? 'now' : ''}"><span class="dot">${icon(done ? 'check' : name)}</span><b>${label}</b>${
-        done ? '<em>Done</em>' : link(path, now ? 'Start' : 'Open', now ? 'main' : 'plain')
+    const step = (s: PlanStep) => {
+      const key = `${today}/${s.id}`;
+      const fresh = s.done && !celebrated.has(key);
+      if (s.done) celebrated.add(key);
+      return `<li class="${s.done ? `done${fresh ? ' fresh' : ''}` : s === next ? 'now' : ''}"><span class="dot">${icon(s.done ? 'check' : ICON[s.id])}</span><b>${s.name}${s.part ? `<small>${s.part}</small>` : ''}</b>${
+        s.done ? '<em>Done</em>' : link(s.path, 'Start', s === next ? 'main' : 'plain')
       }</li>`;
     };
+    const title = plan.done ? `${icon('check')}Done for today` : plan.back ? 'Welcome back' : 'Today';
+    const initial = (i: number) => DAY[(new Date().getDay() + 1 + i) % 7];
 
-    root.innerHTML = `<div class="page home"><header><h1>${greeting}${name ? `, ${escape(name)}` : ''}</h1><a class="btn plain gear" href="#/settings" aria-label="Settings">${icon('gear')}</a></header>
-      <section class="card now-playing"><div class="boardbox"></div><div class="bar"><div><h2>${game ? LEVELS[game.level].name : 'Ready to play?'}</h2>${
-        game ? `<p>Move ${chess.moveNumber()}, ${chess.turn() === game.me ? 'your' : 'their'} turn</p>` : `<p>${LEVELS[level].name}</p>`
-      }</div>${game ? link('play', 'Continue', 'main', 'play') : link('new', 'New game', 'main', 'play')}</div></section>
-      <div class="side"><section><h2>Today</h2><ol class="today">${step(plan.lessonDone, plan.lesson.name, 'book', `lesson/${plan.lesson.id}`)}${step(
-        plan.drillDone,
-        DRILLS[plan.drill].name,
-        'target',
-        `drill/${plan.drill}`
-      )}${step(plan.gameDone, 'One full game', 'play', game ? 'play' : 'new')}</ol></section>
-      ${
-        best
-          ? `<section class="strongest"><h2>Your strongest habit</h2><div class="habit"><span>${habitIcon(best.id)}</span><div><b>${HABITS[best.id].name}</b>${meter(best.kept, best.total)}</div><strong>${best.kept} of ${best.total}</strong></div></section>`
-          : ''
-      }</div></div>`;
+    root.innerHTML = `<div class="page home"><header><h1 tabindex="-1">${greeting}${name ? `, ${escape(name)}` : ''}</h1><a class="btn plain gear" href="#/settings" aria-label="Settings">${icon('gear')}</a></header>
+      <section class="card now-playing"><div class="boardbox"></div><div class="bar"><div><h2>${LEVELS[game?.level ?? level].who}</h2><p>${
+        game ? `Move ${chess.moveNumber()}, ${chess.turn() === game.me ? 'your' : 'their'} turn` : 'Ready when you are'
+      }</p></div>${game ? link('play', 'Continue', 'main', 'play') : link(store.played() ? 'new' : 'play', 'New game', 'plain', 'play')}</div></section>
+      <div class="side"><section><h2 class="${plan.done ? 'all-done' : ''}">${title}</h2><ol class="today">${plan.steps.map(step).join('')}</ol></section>
+      <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>${work.stuck ? 'Now a habit' : 'Remember'}</p><b>${HABITS[work.habit].line}</b></div></div>` : ''}
+        <div class="days" role="img" aria-label="${plural(count, 'day')} of practice this week">${days.map((on, i) => `<span class="${on ? 'on' : ''}">${on ? icon('check') : ''}<small>${initial(i)}</small></span>`).join('')}</div></section></div></div>`;
     this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { still: true });
     this.board.set({ fen: chess.fen(), side: game?.me ?? store.settings().color, last: game?.moves.at(-1) });
   }

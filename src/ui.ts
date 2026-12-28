@@ -23,26 +23,54 @@ export const cap = (text: string) => text[0].toUpperCase() + text.slice(1);
 export const escape = (text: string) => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-type Kind = 'main' | 'plain';
-export const button = (action: string, label: string, kind: Kind = 'plain', { value = '', icon: name }: { value?: string; icon?: IconName } = {}) =>
-  `<button class="btn ${kind}" data-act="${action}" data-value="${escape(value)}">${name ? icon(name) : ''}${label}</button>`;
+type Kind = 'main' | 'plain' | 'danger';
+export const button = (action: string, label: string, kind: Kind = 'plain', { value = '', icon: name, off = false }: { value?: string; icon?: IconName; off?: boolean } = {}) =>
+  `<button class="btn ${kind}" data-act="${action}" data-value="${escape(value)}"${off ? ' disabled' : ''}>${name ? icon(name) : ''}${label}</button>`;
 
 /** A button that opens another screen. */
 export const link = (path: string, label: string, kind: Kind = 'plain', name?: IconName) =>
   `<a class="btn ${kind}" href="#/${path}">${name ? icon(name) : ''}${label}</a>`;
 
-/** Brings the board back into view on a phone. */
-export const toTop = () => scrollTo({ top: 0, behavior: 'smooth' });
+/** Motion is off when the device asks for less of it. */
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export const meter = (part: number, whole: number) =>
-  `<div class="meter" aria-hidden="true"><i style="width:${whole ? Math.round((100 * part) / whole) : 0}%"></i></div>`;
+/** Brings the board back into view on a phone. */
+export const toTop = () => scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+
+/** The top row of every screen with a board. The way back only shows on a phone, where the menu is hidden. */
+export const topRow = (path: string, inside: string) =>
+  `<a class="btn plain back" href="#/${path}" aria-label="Back">${icon('back')}</a>${inside}`;
+
+/** One block for each of the last ten chances, oldest first. */
+export const blocks = (kept: boolean[]) =>
+  `<div class="blocks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}" class="${i < kept.length ? (kept[i] ? 'yes' : 'no') : ''}"></i>`).join('')}</div>`;
 
 /** Replaces an element's contents only if they changed, so that focus and scrolling survive. */
 const shown = new WeakMap<Element, string>();
 export function put(root: ParentNode, selector: string, html: string): boolean {
-  const element = root.querySelector(selector)!;
+  const element = root.querySelector<HTMLElement>(selector)!;
   if (shown.get(element) === html) return false;
   shown.set(element, html);
+  const held = document.activeElement as HTMLElement | null;
+  const inside = held && held !== element && element.contains(held) ? held : null;
+  const { act, value } = inside?.dataset ?? {};
   element.innerHTML = html;
+  if (inside) {
+    const same = [...element.querySelectorAll<HTMLElement>('[data-act]')].find(e => e.dataset.act === act && e.dataset.value === value);
+    (same ?? element.querySelector<HTMLElement>('button:enabled, a[href]'))?.focus({ preventScroll: true });
+  }
   return true;
+}
+
+/** Like `put`, for a card of words: a new headline eases in, and small changes don't. */
+export function tell(root: ParentNode, selector: string, html: string): void {
+  if (!put(root, selector, html)) return;
+  const element = root.querySelector<HTMLElement>(selector)!;
+  const title = element.querySelector('h2, .ask, .lead')?.textContent ?? '';
+  if (element.dataset.title === title) return;
+  element.dataset.title = title;
+  element.classList.remove('fresh');
+  void element.offsetWidth;
+  element.classList.add('fresh');
+  element.scrollTop = 0;
 }
