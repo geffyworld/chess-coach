@@ -223,7 +223,8 @@ export function explain(fen: string, lines: Line[], mine: Line): Advice {
   const slip = isSlip(advice.grade);
   if (advice.betterMove) {
     const better = reasonFor(fen, advice.betterMove, finishing(new Chess(fen), lines[0]));
-    advice.reason = better && `It ${better.text}.`;
+    advice.reason = better ? `It ${better.text}.` : null;
+    if (!better && slip && advice.given >= 2 && !prizes(after(fen, advice.betterMove)).length) advice.reason = 'It leaves nothing for them to take.';
   }
   advice.chance = tested(fen, lines, mine, advice);
   // Stopping the game is for lessons: a rule to learn, or something lost.
@@ -375,6 +376,8 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
   if (chess.moveNumber() <= OPENING) {
     const home = atHome(chess, me);
     if (isCastle(betterMove)) return tell('king', 'This was a good time to castle. Your king is still in the middle.');
+    if (move.piece === 'k' && !chess.isCheck() && Object.values(chess.getCastlingRights(me)).some(Boolean))
+      return tell('king', "Once the king has moved, you can't castle any more.");
     if (move.piece === 'n' && betterMove.from === move.from && /[ah]/.test(move.to[0]) && !/[ah]/.test(betterMove.to[0]))
       return tell('develop', `A knight on the edge reaches few squares. From ${betterMove.to} it reaches more.`);
     if (home.includes(betterMove.from) && !home.includes(move.from)) {

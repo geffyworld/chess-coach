@@ -5,7 +5,7 @@ import {
 } from './board-facts.ts';
 
 export type ReasonKind =
-  | 'mate' | 'promote' | 'win' | 'fork' | 'stop' | 'castle' | 'save' | 'swap' | 'develop' | 'centre' | 'attack' | 'box' | 'run' | 'king' | 'check' | 'line' | 'reach';
+  | 'mate' | 'promote' | 'win' | 'fork' | 'stop' | 'castle' | 'save' | 'swap' | 'develop' | 'centre' | 'attack' | 'box' | 'run' | 'king' | 'check' | 'line' | 'reach' | 'answer';
 
 export interface Reason {
   kind: ReasonKind;
@@ -98,6 +98,10 @@ export function reasonFor(fen: string, uci: string, winning = false): Reason | n
   if (gain > 0) return say('win', isFree(chess, move) ? `wins the ${NAME[move.captured!]} for free` : `takes the ${NAME[move.captured!]}, and you come out ahead`);
   const targets = forkTargets(position, move.to);
   if (targets.length) return say('fork', `attacks their ${NAME[targets[0]]} and ${NAME[targets[1]]} at the same time`);
+  if (chess.isCheck()) {
+    if (move.captured && move.piece !== 'k') return say('answer', 'takes the piece that gives check');
+    return say('answer', move.piece === 'k' ? 'moves your king out of check' : 'blocks the check');
+  }
   const flipped = passTurn(fen);
   if (flipped && hasMate(flipped) && !position.isCheck() && !hasMate(position.fen())) return say('stop', 'stops their checkmate');
   const rescue = saved(fen, move);

@@ -5,7 +5,7 @@ import { captureGain, gainOf, moveFrom, say } from '../src/board-facts.ts';
 import { hint, judge, study } from '../src/coach.ts';
 import { reasonFor } from '../src/reasons.ts';
 import { parseInfo, winChance } from '../src/engine.ts';
-import { LEVELS, opponentMove } from '../src/opponent.ts';
+import { LEVELS, pickMove } from '../src/opponent.ts';
 
 const engine = nodeEngine();
 const after = (sans: string) => {
@@ -114,17 +114,15 @@ describe('what the coach stops for', () => {
 });
 
 describe('opponents', () => {
-  it('mostly take a free queen, from Learner up', async () => {
-    const boards = ['e4 d5 exd5 Qxd5 Nc3 Nf6', 'd4 d5 Bf4 Nc6 e3 Qd6'];
-    for (const level of LEVELS.slice(1)) {
-      let taken = 0;
-      let seed = 7;
-      const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
-      for (let i = 0; i < 20; i++) {
-        const fen = after(boards[i % boards.length]);
-        if (moveFrom(fen, await opponentMove(engine, fen, level, { random })).captured === 'q') taken++;
+  for (const level of LEVELS.slice(1))
+    it(`${level.name} mostly takes a free queen`, async () => {
+      for (const game of ['e4 d5 exd5 Qxd5 Nc3 Nf6', 'd4 d5 Bf4 Nc6 e3 Qd6']) {
+        const fen = after(game);
+        const lines = await engine.search(fen, { depth: level.depth, lines: 40 });
+        let seed = 7;
+        const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+        const picks = Array.from({ length: 200 }, () => moveFrom(fen, pickMove(fen, lines, level, { random })).captured);
+        expect(picks.filter(p => p === 'q').length).toBeGreaterThanOrEqual(140);
       }
-      expect(taken, level.name).toBeGreaterThanOrEqual(14);
-    }
-  });
+    });
 });
