@@ -4,6 +4,8 @@ import { gainOf, toUci } from './board-facts.ts';
 import type { Engine, Line } from './engine.ts';
 
 export interface Level {
+  /** Stays the same when levels are added. */
+  id: string;
   name: string;
   /** The opponent, as a person. */
   who: string;
@@ -21,11 +23,14 @@ export interface Level {
 }
 
 export const LEVELS: Level[] = [
-  { name: 'First games', who: 'Pip', about: 'Often leaves pieces loose.', depth: 4, mate: 0.25, see: 0.35, careful: 0, slip: 700, worst: 950 },
-  { name: 'Learner', who: 'Nell', about: 'Takes what you leave loose, and slips every few moves.', depth: 6, mate: 0.5, see: 0.7, careful: 0.25, slip: 380, worst: 800 },
-  { name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 8, mate: 0.95, see: 0.92, careful: 0.82, slip: 150, worst: 400 },
-  { name: 'Club night', who: 'Vera', about: 'Rarely gives anything away.', depth: 10, mate: 1, see: 1, careful: 0.93, slip: 100, worst: 250 }
+  { id: 'pip', name: 'First games', who: 'Pip', about: 'Often leaves pieces loose.', depth: 4, mate: 0.25, see: 0.35, careful: 0, slip: 700, worst: 950 },
+  { id: 'nell', name: 'Learner', who: 'Nell', about: 'Takes what you leave loose, and slips every few moves.', depth: 6, mate: 0.5, see: 0.7, careful: 0.25, slip: 380, worst: 800 },
+  { id: 'maya', name: 'Steady', who: 'Maya', about: 'Sees most of what you leave loose.', depth: 7, mate: 0.75, see: 0.82, careful: 0.55, slip: 240, worst: 600 },
+  { id: 'omar', name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 8, mate: 0.95, see: 0.92, careful: 0.82, slip: 150, worst: 400 },
+  { id: 'vera', name: 'Club night', who: 'Vera', about: 'Rarely gives anything away.', depth: 10, mate: 1, see: 1, careful: 0.93, slip: 100, worst: 250 }
 ];
+
+export const LEVEL_IDS = LEVELS.map(l => l.id);
 
 /** Anyone notices a queen that can be taken. */
 const SEES_QUEEN = 0.8;

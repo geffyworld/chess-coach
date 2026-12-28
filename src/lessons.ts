@@ -10,6 +10,8 @@ export interface Show {
   view?: 'b';
   /** Arrows such as "f3c6". */
   arrows?: string[];
+  /** Squares to ring. */
+  squares?: string[];
 }
 export interface Choice {
   kind: 'choice';
@@ -52,6 +54,8 @@ export interface Lesson {
   line: string;
   /** The drill that practises it. */
   drill?: DrillId;
+  /** A won position in FINISHES that practises it better than a drill. */
+  finish?: string;
   steps: Step[];
 }
 
