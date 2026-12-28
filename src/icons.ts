@@ -35,6 +35,6 @@ export const icon = (name: IconName) => `<svg viewBox="0 0 24 24" aria-hidden="t
 
 const HABIT_ICON: Record<HabitId, IconName> = {
   threat: 'eye', guard: 'shield', forcing: 'bolt', count: 'scale', develop: 'sun', king: 'castle',
-  fork: 'fork', pin: 'pin', air: 'window', trade: 'swap', endgame: 'up'
+  fork: 'fork', pin: 'pin', air: 'window', trade: 'swap', endgame: 'up', finish: 'flag'
 };
 export const habitIcon = (id: HabitId | null) => icon(id ? HABIT_ICON[id] : 'star');

@@ -19,7 +19,7 @@ for (let game = 0; game < games; game++) {
   const chess = new Chess();
   while (!chess.isGameOver() && chess.history().length < 90) {
     const fen = chess.fen();
-    const uci = await opponentMove(engine, fen, LEVELS[game % 2], random);
+    const uci = await opponentMove(engine, fen, LEVELS[game % 2], { random });
     const lines = await study(engine, fen);
     const advice = await judge(engine, fen, lines, uci);
     add('moves');
