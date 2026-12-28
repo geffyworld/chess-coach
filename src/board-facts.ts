@@ -51,6 +51,24 @@ export function gainOf(chess: Chess, move: Move): number {
   return won - lost;
 }
 
+/** Nobody can take back on that square. */
+export function isFree(chess: Chess, move: Move): boolean {
+  if (!move.captured) return false;
+  chess.move(move.san);
+  const taken = chess.moves({ verbose: true }).some(m => m.to === move.to);
+  chess.undo();
+  return !taken;
+}
+
+/** The most the side to move can win with one round of captures, and where. */
+export function prizes(chess: Chess, least = 1): { square: Square; gain: number }[] {
+  const squares = new Set(chess.moves({ verbose: true }).filter(m => m.captured).map(m => m.to));
+  return [...squares].map(square => ({ square, gain: captureGain(chess, square) })).filter(p => p.gain >= least).sort((a, b) => b.gain - a.gain);
+}
+
+/** How many squares the king of the side to move can step to. */
+export const kingRoom = (chess: Chess): number => new Set(chess.moves({ verbose: true }).filter(m => m.piece === 'k').map(m => m.to)).size;
+
 export function material(chess: Chess, color: Color): number {
   let total = 0;
   for (const row of chess.board())
@@ -161,4 +179,15 @@ export function passTurn(fen: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** No enemy pawn stands in front of it or beside its path. */
+export function isPassed(chess: Chess, square: Square): boolean {
+  const pawn = chess.get(square);
+  if (pawn?.type !== 'p') return false;
+  const file = FILES.indexOf(square[0]);
+  const row = Number(square[1]);
+  return !chess
+    .findPiece({ type: 'p', color: other(pawn.color) })
+    .some(s => Math.abs(FILES.indexOf(s[0]) - file) <= 1 && (pawn.color === 'w' ? Number(s[1]) > row : Number(s[1]) < row));
 }

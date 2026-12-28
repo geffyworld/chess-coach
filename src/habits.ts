@@ -1,7 +1,7 @@
 import type { DrillId } from './drills.ts';
 
 export type HabitId =
-  | 'threat' | 'guard' | 'forcing' | 'count' | 'develop' | 'king' | 'fork' | 'pin' | 'air' | 'trade' | 'endgame';
+  | 'threat' | 'guard' | 'forcing' | 'count' | 'develop' | 'king' | 'fork' | 'pin' | 'air' | 'trade' | 'endgame' | 'finish';
 
 export interface Habit {
   name: string;
@@ -15,7 +15,7 @@ export interface Habit {
 
 export const HABITS: Record<HabitId, Habit> = {
   threat: { name: 'Threat? Forcing? Safe?', line: 'Ask what their move wants', ask: 'What does their last move want?', lesson: 'routine', drill: 'threat' },
-  guard: { name: 'Guard your pieces', line: 'Check what they can take', ask: 'What can they take?', lesson: 'loose', drill: 'safe' },
+  guard: { name: 'Guard your pieces', line: 'Check what they can take', ask: 'What can they take?', lesson: 'loose', drill: 'blunder' },
   forcing: { name: 'Look for forcing moves', line: 'Checks, captures, threats', ask: 'Any check, capture or threat?', lesson: 'routine', drill: 'free' },
   count: { name: 'Count the trade', line: 'Count before you capture', ask: 'If you capture, what do they take back?', lesson: 'count', drill: 'count' },
   develop: { name: 'Bring everyone out', line: 'New move, new piece', ask: 'Which piece is still asleep?', lesson: 'opening', drill: 'mixed' },
@@ -24,7 +24,8 @@ export const HABITS: Record<HabitId, Habit> = {
   pin: { name: 'Spot the pin', line: 'Pinned pieces are stuck', ask: 'Is a piece stuck?', lesson: 'pin', drill: 'pin' },
   air: { name: 'Give the king air', line: 'Open a window', ask: 'Can your king get out?', lesson: 'backrank', drill: 'mate' },
   trade: { name: 'Trade when ahead', line: 'Up pieces? Swap pieces', ask: 'Ahead? Can you swap?', lesson: 'ahead', drill: 'count' },
-  endgame: { name: 'Run in the endgame', line: 'King up, pawns go', ask: 'Can your king step up?', lesson: 'endgame', drill: 'mixed' }
+  endgame: { name: 'Run in the endgame', line: 'King up, pawns go', ask: 'Can your king step up?', lesson: 'endgame', drill: 'mixed' },
+  finish: { name: 'Finish the game', line: 'Box in their king', ask: 'Where can their king still go?', lesson: 'queen-mate', drill: 'mate' }
 };
 
 export const HABIT_IDS = Object.keys(HABITS) as HabitId[];
