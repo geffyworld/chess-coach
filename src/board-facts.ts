@@ -86,6 +86,69 @@ export function atHome(chess: Chess, color: Color): Square[] {
     .map(([square]) => square);
 }
 
+const FILES = 'abcdefgh';
+
+/** The squares strictly between two squares on one line, or none if they are not on a line. */
+export function between(from: Square, to: Square): Square[] {
+  const dx = FILES.indexOf(to[0]) - FILES.indexOf(from[0]);
+  const dy = Number(to[1]) - Number(from[1]);
+  if (dx && dy && Math.abs(dx) !== Math.abs(dy)) return [];
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const path: Square[] = [];
+  for (let i = 1; i < steps; i++)
+    path.push((FILES[FILES.indexOf(from[0]) + Math.sign(dx) * i] + (Number(from[1]) + Math.sign(dy) * i)) as Square);
+  return path;
+}
+
+/** What the piece on `square` attacks at once, if that is a real fork: two targets worth having, and the piece is safe. */
+export function forkTargets(chess: Chess, square: Square): PieceSymbol[] {
+  const piece = chess.get(square);
+  if (!piece || captureGain(chess, square) > 0) return [];
+  const targets: PieceSymbol[] = [];
+  for (const line of chess.board())
+    for (const target of line) {
+      if (!target || target.color === piece.color || !chess.attackers(target.square, piece.color).includes(square)) continue;
+      const loose = target.type !== 'p' && !chess.attackers(target.square, target.color).length;
+      if (target.type === 'k' || VALUE[target.type] > VALUE[piece.type] || loose) targets.push(target.type);
+    }
+  return targets.length >= 2 ? targets.sort((a, b) => VALUE[b] - VALUE[a]) : [];
+}
+
+/** Pieces that cannot leave their line because their own king is behind them. */
+export function pinnedToKing(chess: Chess, color: Color): Square[] {
+  const king = chess.findPiece({ type: 'k', color })[0];
+  const pinned: Square[] = [];
+  for (const line of chess.board())
+    for (const piece of line) {
+      if (!piece || piece.color === color || !'brq'.includes(piece.type)) continue;
+      const straight = piece.square[0] === king[0] || piece.square[1] === king[1];
+      if (piece.type === 'b' && straight) continue;
+      if (piece.type === 'r' && !straight) continue;
+      const path = between(piece.square, king).filter(s => chess.get(s));
+      if (path.length === 1 && chess.get(path[0])!.color === color) pinned.push(path[0]);
+    }
+  return pinned;
+}
+
+/** Checkmate along the back rank, with the king shut in behind its own pawns. */
+export function isBackRankMate(chess: Chess): boolean {
+  if (!chess.isCheckmate()) return false;
+  const color = chess.turn();
+  const king = chess.findPiece({ type: 'k', color })[0];
+  if (king[1] !== (color === 'w' ? '1' : '8')) return false;
+  const front = king[0] + (color === 'w' ? '2' : '7');
+  const shut = chess.get(front as Square);
+  return (
+    shut?.type === 'p' && shut.color === color && chess.attackers(king, other(color)).some(s => s[1] === king[1] && 'rq'.includes(chess.get(s)!.type))
+  );
+}
+
+/** No queens, and four pieces or fewer besides kings and pawns. */
+export function isEndgame(chess: Chess): boolean {
+  const pieces = chess.board().flat().filter(p => p && p.type !== 'k' && p.type !== 'p');
+  return pieces.length <= 4 && !pieces.some(p => p!.type === 'q');
+}
+
 /** True if the side to move can give checkmate at once. */
 export const hasMate = (fen: string): boolean => new Chess(fen).moves().some(san => san.endsWith('#'));
 

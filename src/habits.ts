@@ -1,4 +1,7 @@
-export type HabitId = 'threat' | 'guard' | 'forcing' | 'count' | 'develop';
+import type { DrillId } from './drills.ts';
+
+export type HabitId =
+  | 'threat' | 'guard' | 'forcing' | 'count' | 'develop' | 'king' | 'fork' | 'pin' | 'air' | 'trade' | 'endgame';
 
 export interface Habit {
   name: string;
@@ -6,39 +9,22 @@ export interface Habit {
   line: string;
   /** A question to ask yourself before moving. */
   ask: string;
-  about: string;
+  lesson: string;
+  drill: DrillId;
 }
 
 export const HABITS: Record<HabitId, Habit> = {
-  threat: {
-    name: 'Threat? Forcing? Safe?',
-    line: 'Ask what their last move wants.',
-    ask: 'What does their last move want?',
-    about:
-      'Before every move, ask three things. What are they threatening? Do I have a check, capture or threat? Is my move safe?'
-  },
-  guard: {
-    name: 'Guard your pieces',
-    line: 'Loose pieces get taken.',
-    ask: 'Can they take one of your pieces?',
-    about: 'Before you let go of a piece, look at every square they could capture on.'
-  },
-  forcing: {
-    name: 'Look for forcing moves',
-    line: 'Checks, captures, threats.',
-    ask: 'Do you have a check, a capture or a threat?',
-    about: 'Forcing moves leave them few choices, so look at those first on every turn.'
-  },
-  count: {
-    name: 'Count the trade',
-    line: 'Count before you capture.',
-    ask: 'If you capture, what do they take back?',
-    about: 'A pawn is worth 1, knights and bishops 3, a rook 5 and a queen 9. Add up both sides of the trade first.'
-  },
-  develop: {
-    name: 'Bring everyone out',
-    line: 'New move, new piece.',
-    ask: 'Which piece is still asleep at home?',
-    about: 'In the first ten moves, use each turn to bring out a new knight or bishop, or to castle.'
-  }
+  threat: { name: 'Threat? Forcing? Safe?', line: 'Ask what their move wants', ask: 'What does their last move want?', lesson: 'routine', drill: 'threat' },
+  guard: { name: 'Guard your pieces', line: 'Check what they can take', ask: 'What can they take?', lesson: 'loose', drill: 'safe' },
+  forcing: { name: 'Look for forcing moves', line: 'Checks, captures, threats', ask: 'Any check, capture or threat?', lesson: 'routine', drill: 'free' },
+  count: { name: 'Count the trade', line: 'Count before you capture', ask: 'If you capture, what do they take back?', lesson: 'count', drill: 'count' },
+  develop: { name: 'Bring everyone out', line: 'New move, new piece', ask: 'Which piece is still asleep?', lesson: 'opening', drill: 'mixed' },
+  king: { name: 'Hide the king', line: 'Castle early, sleep well', ask: 'Is your king safe yet?', lesson: 'opening', drill: 'mixed' },
+  fork: { name: 'Hit two things', line: 'One move, two targets', ask: 'Can one move attack two things?', lesson: 'fork', drill: 'fork' },
+  pin: { name: 'Spot the pin', line: 'Pinned pieces are stuck', ask: 'Is a piece stuck?', lesson: 'pin', drill: 'pin' },
+  air: { name: 'Give the king air', line: 'Open a window', ask: 'Can your king get out?', lesson: 'backrank', drill: 'mate' },
+  trade: { name: 'Trade when ahead', line: 'Up pieces? Swap pieces', ask: 'Ahead? Can you swap?', lesson: 'ahead', drill: 'count' },
+  endgame: { name: 'Run in the endgame', line: 'King up, pawns go', ask: 'Can your king step up?', lesson: 'endgame', drill: 'mixed' }
 };
+
+export const HABIT_IDS = Object.keys(HABITS) as HabitId[];

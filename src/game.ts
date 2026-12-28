@@ -1,10 +1,11 @@
 /* Runs a coached game: whose turn it is, when the coach speaks, and taking moves back. */
 import { Chess } from 'chess.js';
-import { hint, judge, study, type Advice, type Hint } from './coach.ts';
+import { hint, isSlip, judge, study, type Advice, type Hint } from './coach.ts';
 import { playUci } from './board-facts.ts';
 import type { Engine, Line } from './engine.ts';
 import { LEVELS, opponentMove } from './opponent.ts';
-import { store, type SavedGame, type Settings } from './store.ts';
+import { keyMoments } from './moments.ts';
+import { store, type FinishedGame, type Note, type Result, type SavedGame, type Settings } from './store.ts';
 
 /** mine: your turn. judging: the coach is checking your move. paused: a mistake you may take back. */
 export type Phase = 'mine' | 'judging' | 'paused' | 'theirs' | 'over';
@@ -19,8 +20,8 @@ export class Game {
   hint: Hint | null = null;
   /** The person asked to see the suggested move. */
   revealed = false;
-  /** The position before the move that `advice` is about. */
-  adviceFen = '';
+  /** Set once the game is over. */
+  finished: FinishedGame | null = null;
 
   private engine: Engine;
   private changed: () => void;
@@ -39,7 +40,7 @@ export class Game {
   }
 
   static fresh(settings: Settings): SavedGame {
-    return { me: settings.color, level: settings.level, mode: settings.mode, moves: [], moments: [] };
+    return { me: settings.color, level: settings.level, mode: settings.mode, moves: [], notes: [] };
   }
 
   start(): void {
@@ -50,14 +51,15 @@ export class Game {
     this.turnId++;
   }
 
-  /** The three moves that cost the most, in the order they were played. */
-  keyMoments() {
-    const moments = this.saved.moments.map((moment, order) => ({ moment, order }));
-    return moments
-      .sort((a, b) => b.moment.advice.loss - a.moment.advice.loss)
-      .slice(0, 3)
-      .sort((a, b) => a.order - b.order)
-      .map(m => m.moment);
+  /** What the coach said about the move played at `ply`, if that move still stands. */
+  noteAt(ply: number): Note | undefined {
+    return this.saved.notes.find(n => n.ply === ply && !n.undone);
+  }
+
+  /** Ends the game now. Your moves are still kept for review. */
+  end(): void {
+    this.turnId++;
+    this.finish('stopped');
   }
 
   play(uci: string): void {
@@ -76,7 +78,6 @@ export class Game {
 
   keepGoing(): void {
     if (this.phase !== 'paused') return;
-    this.saved.moments.push({ fen: this.adviceFen, move: this.saved.moves.at(-1)!, advice: this.advice! });
     void this.nextTurn();
   }
 
@@ -88,8 +89,7 @@ export class Game {
     if (!this.canTakeBack()) return;
     this.undo();
     if (this.chess.turn() !== this.saved.me) this.undo();
-    const fen = this.chess.fen();
-    this.saved.moments = this.saved.moments.filter(m => m.fen !== fen);
+    for (const note of this.saved.notes) if (note.ply >= this.saved.moves.length) note.undone = true;
     this.advice = null;
     this.retrying = true;
     void this.nextTurn();
@@ -114,6 +114,32 @@ export class Game {
     }
   }
 
+  private finish(result: Result): void {
+    const { me, level, mode, moves, notes } = this.saved;
+    const kept = notes.filter(n => !n.undone);
+    const key = keyMoments(notes);
+    this.phase = 'over';
+    this.finished = {
+      id: new Date().toISOString(),
+      me,
+      level,
+      mode,
+      moves,
+      result,
+      judged: kept.length,
+      good: kept.filter(n => !isSlip(n.advice.grade)).length,
+      chances: kept.map(n => ({ ply: n.ply, after: Math.round(n.advice.after) })),
+      key
+    };
+    store.saveGame(null);
+    if (kept.length) {
+      store.addGame(this.finished);
+      store.addMistakes(key.filter(n => isSlip(n.advice.grade)));
+      if (result !== 'stopped') store.didToday({ game: true });
+    }
+    this.changed();
+  }
+
   private nextTurn(): Promise<void> {
     return this.guard(async () => {
       const id = ++this.turnId;
@@ -121,9 +147,8 @@ export class Game {
       this.revealed = false;
       store.saveGame(this.saved);
       if (this.chess.isGameOver()) {
-        this.phase = 'over';
-        store.saveGame(null);
-        this.changed();
+        const lost = this.chess.isCheckmate() && this.chess.turn() === this.saved.me;
+        this.finish(this.chess.isCheckmate() ? (lost ? 'loss' : 'win') : 'draw');
         return;
       }
       if (this.chess.turn() === this.saved.me) {
@@ -166,14 +191,13 @@ export class Game {
     const advice = await judge(this.engine, fen, await lines, uci);
     if (id !== this.turnId) return;
     this.revealed = false;
-    const slip = advice.grade === 'weak' || advice.grade === 'bad';
+    const slip = isSlip(advice.grade);
     if (counts && advice.habit) store.record(advice.habit, !slip);
-    this.adviceFen = fen;
-    if (this.saved.mode === 'own') {
-      if (slip) this.saved.moments.push({ fen, move: uci, advice });
-    } else {
+    this.saved.notes.push({ ply: this.saved.moves.length - 1, fen, move: uci, advice });
+    if (this.saved.mode !== 'own') {
       this.advice = advice;
       if (slip && !this.chess.isGameOver()) {
+        store.saveGame(this.saved);
         this.phase = 'paused';
         this.changed();
         return;

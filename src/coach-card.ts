@@ -1,0 +1,59 @@
+/* The coach's words, the winning chance and the list of moves. Shared by the game and its review. */
+import { Chess } from 'chess.js';
+import { NAME, playUci } from './board-facts.ts';
+import { GRADE_NAME, type Advice, type Grade } from './coach.ts';
+import { HABITS } from './habits.ts';
+import { habitIcon, icon, type IconName } from './icons.ts';
+import { cap } from './ui.ts';
+
+export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'good' | 'plain' = 'plain', under = '') =>
+  `<header class="say ${tone}"><span class="tile">${tile}</span><div><h2>${title}</h2>${under ? `<p class="under">${under}</p>` : ''}</div></header>`;
+
+export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
+
+export function chance(advice: Advice): string {
+  const before = Math.round(advice.before);
+  const after = Math.round(advice.after);
+  const fell = before - after >= 3;
+  return `<div class="chance ${fell ? tone(advice.grade) : ''}">
+    <p>Winning chance ${fell ? `<span>${before}%</span>${icon('forward')}` : ''}<b>${after}%</b></p>
+    <div class="track" aria-hidden="true"><i style="width:${after}%"></i>${fell ? `<u style="width:${before - after}%"></u>` : ''}</div></div>`;
+}
+
+/** The explanation already names the better move. */
+const told = ({ why, better }: Advice) => why.toLowerCase().includes(better!.toLowerCase().replace(/, check(mate)?$/, ''));
+
+export function adviceCard(advice: Advice, showBetter: boolean, under = GRADE_NAME[advice.grade]): string {
+  const { habit, grade } = advice;
+  const title = habit ? HABITS[habit].line : grade === 'best' || grade === 'good' ? 'Solid move' : 'There was something stronger';
+  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}</p>
+    ${showBetter && advice.better && !told(advice) ? `<p class="better"><b>${grade === 'good' ? 'Even stronger' : 'Better'}:</b> ${advice.better}.</p>` : ''}${chance(advice)}`;
+}
+
+const MARK: Record<Grade, [IconName, string]> = { best: ['star', 'Best move'], good: ['check', 'Good'], weak: ['alert', 'Could be better'], bad: ['cross', 'Mistake'] };
+export const mark = (grade: Grade) => `<span class="mark ${grade}" role="img" aria-label="${MARK[grade][1]}">${icon(MARK[grade][0])}</span>`;
+
+/** Every move so far, two to a row. `grade` gives the mark for a move, and `on` is the number of moves shown on the board. */
+export function tracker(moves: string[], grade: (ply: number) => Grade | undefined, on: number): string {
+  const chess = new Chess();
+  const cells = moves.map((uci, ply) => {
+    const move = playUci(chess, uci);
+    const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? 'takes ' : ''}${move.to}${move.promotion ? `, ${NAME[move.promotion]}` : ''}`;
+    const g = grade(ply);
+    const sign = move.san.endsWith('#') ? '#' : move.san.endsWith('+') ? '+' : '';
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}">${text}${sign}${g ? mark(g) : ''}</button>`;
+  });
+  const rows: string[] = [];
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<li><span>${i / 2 + 1}</span>${cells[i]}${cells[i + 1] ?? ''}</li>`);
+  return rows.length ? `<ol class="moves">${rows.join('')}</ol>` : '';
+}
+
+/** Keeps the newest or chosen move in sight without moving the page. */
+export function followMoves(list: Element): void {
+  const row = (list.querySelector('[aria-current]') ?? list.querySelector('li:last-child button:last-child'))?.closest('li');
+  if (!row) return;
+  const box = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.bottom > box.bottom || at.top < box.top) list.scrollTop += at.bottom - box.bottom;
+  if (at.right > box.right || at.left < box.left) list.scrollLeft += at.right - box.right;
+}
