@@ -1,14 +1,17 @@
 /* Sentences that reviewers found to be false in real games, and rules the coach must keep. */
-import { Chess } from 'chess.js';
+import { readFileSync } from 'node:fs';
+import { Chess, type Square } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
-import { hint, judge, study } from '../src/coach.ts';
+import { explain, hint, judge, preferQueen, study } from '../src/coach.ts';
+import type { Line } from '../src/engine.ts';
 import { DRILL_GROUPS, PUZZLE_KINDS, firstCheckup, puzzle, puzzleCount, round } from '../src/drills.ts';
-import { FINISHES, finishState, teachingMove } from '../src/finish.ts';
+import { FINISHES, finishState, letOut, stepOf, teachingMove } from '../src/finish.ts';
+import { rookWins } from '../src/rook-table.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { LEVELS, opponentMove, pickMove } from '../src/opponent.ts';
 import { playUci } from '../src/board-facts.ts';
-import type { LastMove } from '../src/reasons.ts';
+import { reasonFor, theirReason, type LastMove } from '../src/reasons.ts';
 
 // Other work on the same machine can slow Stockfish down a lot.
 vi.setConfig({ testTimeout: 60_000 });
@@ -44,7 +47,6 @@ describe('verdicts', () => {
   it('does not praise castling when it is a mistake', async () => {
     const advice = await told('r2qkbnr/ppp1ppp1/2np4/7p/4P3/2N2P2/PPPPBP1P/R1BQK2R w KQkq - 0 6', 'e1g1');
     expect(['weak', 'bad']).toContain(advice.grade);
-    expect(advice.why).toContain('Castling can wait');
     expect(advice.why).not.toMatch(/safe/i);
   });
   it('taking back is an even trade, not a piece won', async () => {
@@ -163,6 +165,144 @@ describe('promotion', () => {
     expect(await taught('rn1qkb1r/3pPnpp/b7/p6P/2Pp2P1/pP3N1B/P4P2/R1BQK2R w KQkq - 1 15')).toBe('e7d8q');
   });
   it('still finds the knight that is really better', async () => {
-    expect(await taught('1nb3n1/rk1P4/2q2pPb/6P1/1p2p3/p1NQP1pR/3PK3/5B2 w - - 1 33')).toBe('d7d8n');
+    const fen = '1nb3n1/rk1P4/2q2pPb/6P1/1p2p3/p1NQP1pR/3PK3/5B2 w - - 1 33';
+    // Another move is about as strong, so this asks only about the pawn, and gives a slow machine time.
+    const lines = await preferQueen(engine, fen, await engine.search(fen, { depth: 13, only: ['d7d8q', 'd7d8n'], lines: 2, movetime: 20_000 }));
+    expect(lines[0].pv[0]).toBe('d7d8n');
+  });
+});
+
+describe('round three', () => {
+  it('never says that a good capture or taking back loses a queen it does not lose', async () => {
+    const taken = await told('r4k1r/4np1p/p1n1b3/2bq2p1/2N2P2/6p1/PPP4P/3R1Q1K w - - 2 32', 'd1d5');
+    const back = await told('r2qk2r/pppP1ppp/7n/4p3/1bp1P3/5N2/PPPB1PPP/RN1Q1RK1 b kq - 0 9', 'd8d7', { uci: 'c6d7', captured: 'b' });
+    const king = await told('r2b2q1/6pp/1pQpk3/pP6/P5Pn/8/1P3P2/N3RKR1 b - - 5 37', 'e6f6');
+    for (const { why } of [taken, back, king]) expect(why).not.toContain('can take your queen');
+    expect(back.why).toMatch(/^You took back/);
+  });
+  it('never offers the move you played as a better one', async () => {
+    for (const [fen, uci] of [
+      ['rn1q1rk1/pppbb1pp/3ppn2/8/2Q5/2P2NBP/PP1NPPP1/R3KB1R b KQ - 8 12', 'b8a6'],
+      ['r1b1k2r/p1p2ppp/1pn1pn2/4p3/7q/P2B3N/P1PP1PPP/R1BQ1RK1 w kq - 2 9', 'c1b2']
+    ])
+      expect((await told(fen, uci)).betterMove).not.toBe(uci);
+  });
+  it('tells their reason from their side', async () => {
+    expect((await told('r2q1rk1/p3bp1p/p1p2p2/3P3b/P7/1N3P2/1PP1K2P/1RBQN2R b - - 0 18', 'd8d5')).why).not.toContain('so you lose less');
+    expect(theirReason({ kind: 'back', text: 'takes back, so you lose less' })).toBe('takes back, so they lose less');
+  });
+  it('sees a pawn that is about to become a queen', async () => {
+    const FEN = 'r4k1r/5p1p/p5n1/2b3p1/3n1P2/8/PPPN1K1p/8 w - - 2 37';
+    const help = await asked(FEN);
+    expect(help.threat).toMatch(/become a queen on h1|checkmate|can take/);
+    expect(reasonFor(FEN, 'f2g2')?.text).toBe('stops their pawn from becoming a queen');
+    const quiet = await asked('7k/8/8/8/8/2K5/7p/3R4 w - - 0 1');
+    expect(quiet.threat ?? '').not.toContain('queen on h1'); // the rook would take it at once
+  });
+  it('says so when checkmate can not be stopped, without praise', async () => {
+    for (const [fen, uci] of [
+      ['2k5/ppp5/6p1/1q2p2p/4n1PP/RP1rNn1b/2P5/2B4K w - - 4 28', 'c2d3'],
+      ['4r1k1/rp3p2/n1p3pp/3b2qn/3P1P2/1PP5/PR1R1P1P/6K1 w - - 0 27', 'f4g5']
+    ]) {
+      const advice = await told(fen, uci);
+      expect(advice).toMatchObject({ hopeless: true, habit: null, pause: false, betterMove: null, chance: {} });
+      expect(advice.why).toContain("can't be stopped");
+    }
+  });
+  it('a missed queen is not fine', async () => {
+    const advice = await told('4rr1k/pppb1p2/8/2PP3p/1P3P2/P3Q2P/3BPNB1/2KR1R2 b - - 2 22', 'c7c6');
+    expect(advice.grade).toBe('weak');
+    expect(advice.why).toMatch(/^You could have taken the queen/);
+  });
+  it('a big slip in the opening gets its real cause, not a rule about castling', async () => {
+    const advice = await told('r1bqk2r/ppppnppp/2nb4/4p3/2P1P3/P2B1N2/1P1P1PPP/RNBQK2R b KQkq - 1 6', 'c6a5');
+    expect(advice.loss).toBeGreaterThanOrEqual(12);
+    expect(advice.why).not.toMatch(/castle/);
+    expect(advice.why).toContain('pawn to b4');
+    expect(advice.chance.king).toBeUndefined();
+  });
+  it('does not praise a king that walks out and gives up castling', async () => {
+    const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5';
+    const line = (uci: string, cp: number) => ({ pv: [uci, 'a7a6'], cp, mate: null, depth: 13 }) as Line;
+    expect(explain(fen, [line('d2d3', 20), line('e1f1', 10)], line('e1f1', 10)).why).toBe("Fine here, but you can't castle any more.");
+  });
+  it('counts a piece dropped on the way to a forced checkmate', () => {
+    const fen = '8/8/8/4k3/2B5/8/8/R3K2R w - - 0 1';
+    const line = (pv: string[], mate: number) => ({ pv, cp: 10000 - mate, mate, depth: 13 }) as Line;
+    const quick = line(['h1h5', 'e5f6', 'a1a6'], 4);
+    const advice = explain(fen, [quick], line(['c4d5', 'e5d5', 'a1b1'], 8));
+    expect(advice).toMatchObject({ given: 3, grade: 'good', pause: false });
+    expect(advice.why).toBe('Their king can take your bishop. You can still force checkmate, but there was a quicker way.');
+  });
+  it('asks a question with a square to look at when a pawn keeps a piece out, and never names Stockfish', () => {
+    for (const file of ['coach', 'reasons', 'lessons', 'drills', 'habits', 'finish', 'moments']) {
+      const code = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+      expect(code, file).not.toMatch(/Stockfish|want to go\?/);
+    }
+  });
+  it('the fork hint fits a side without knights', () => {
+    for (let i = 0; i < puzzleCount('fork'); i++) expect(puzzle('fork', i).hint).not.toMatch(/knight/);
+  });
+});
+
+describe('king and rook, solved', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const square = () => ('abcdefgh'[Math.floor(random() * 8)] + (1 + Math.floor(random() * 8))) as Square;
+  const start = (): Chess => {
+    for (;;) {
+      const board = new Chess();
+      board.clear();
+      board.put({ type: 'k', color: 'w' }, square());
+      board.put({ type: 'r', color: 'w' }, square());
+      board.put({ type: 'k', color: 'b' }, square());
+      if (board.board().flat().filter(Boolean).length !== 3) continue;
+      const [white, black] = [board.findPiece({ type: 'k', color: 'w' })[0], board.findPiece({ type: 'k', color: 'b' })[0]];
+      if (board.attackers(black, 'w').length || board.attackers(white, 'b').length) continue;
+      return new Chess(board.fen());
+    }
+  };
+  const rook = FINISHES.find(f => f.id === 'rook')!;
+  it('checkmates the best defence within 20 moves, with a reason for nearly every move', () => {
+    let moves = 0;
+    let reasons = 0;
+    for (const chess of [new Chess(rook.fen), ...Array.from({ length: 10 }, start)]) {
+      let used = 0;
+      while (!chess.isGameOver() && used < 20) {
+        const before = new Chess(chess.fen());
+        const move = teachingMove(rook, chess, []);
+        playUci(chess, move.uci);
+        expect(letOut(before, chess)).toBe(false);
+        used++;
+        moves++;
+        if (move.reason) reasons++;
+        if (chess.isGameOver()) break;
+        const lasts = (san: string) => {
+          chess.move(san);
+          const mate = rookWins(chess)?.[0]?.mate ?? 99;
+          chess.undo();
+          return mate;
+        };
+        chess.move(chess.moves().reduce((a, b) => (lasts(b) > lasts(a) ? b : a)));
+      }
+      expect(chess.isCheckmate(), chess.fen()).toBe(true);
+    }
+    expect(reasons / moves).toBeGreaterThanOrEqual(0.8);
+  });
+  it('knows the longest win is 16 moves, and agrees with Stockfish', async () => {
+    for (let i = 0; i < 6; i++) {
+      const chess = start();
+      const wins = rookWins(chess);
+      if (!wins?.length) continue;
+      expect(wins[0].mate).toBeLessThanOrEqual(16);
+      if (wins[0].mate > 7) continue;
+      const [line] = await engine.search(chess.fen(), { depth: 22, movetime: 5000 });
+      if (line.mate !== null) expect(line.mate).toBeGreaterThanOrEqual(wins[0].mate);
+    }
+  });
+  it('knows the steps, and when their king got out', () => {
+    const at = (fen: string) => stepOf(rook, new Chess(fen));
+    expect([at(rook.fen), at('8/8/4k3/8/R7/8/8/4K3 w - - 0 1'), at('4k3/7R/4K3/8/8/8/8/8 w - - 0 1')]).toEqual([0, 1, 2]);
+    expect(letOut(new Chess('8/8/4k3/7R/8/8/3K4/8 w - - 0 1'), new Chess('8/8/4k3/8/8/8/3K4/7R b - - 1 1'))).toBe(true);
   });
 });

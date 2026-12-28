@@ -3,6 +3,7 @@ import { Chess, type Square } from 'chess.js';
 import type { Line } from './engine.ts';
 import { playUci, prizes, toUci } from './board-facts.ts';
 import { reasonFor } from './reasons.ts';
+import { rookWins } from './rook-table.ts';
 
 export type FinishGoal = 'mate' | 'promote' | 'win';
 
@@ -64,7 +65,7 @@ export function stalemates(chess: Chess, uci: string): boolean {
   return draw;
 }
 
-/** The squares their king could ever walk to if White stood still. */
+/** The squares their king could ever walk to if White stood still. White's own pieces are walls. */
 function roam(chess: Chess): number {
   const board = new Chess(chess.fen());
   const start = board.findPiece({ type: 'k', color: 'b' })[0];
@@ -75,7 +76,7 @@ function roam(chess: Chess): number {
     for (const dx of [-1, 0, 1])
       for (const dy of [-1, 0, 1]) {
         const square = String.fromCharCode(from.charCodeAt(0) + dx) + (Number(from[1]) + dy);
-        if (!/^[a-h][1-8]$/.test(square) || seen.has(square) || board.attackers(square as Square, 'w').length) continue;
+        if (!/^[a-h][1-8]$/.test(square) || seen.has(square) || board.get(square as Square)?.color === 'w' || board.attackers(square as Square, 'w').length) continue;
         seen.add(square);
         queue.push(square);
       }
@@ -99,6 +100,11 @@ function whatItDoes(fen: string, uci: string): string | null {
   const room = roam(chess);
   if (move.promotion) return 'The pawn becomes a queen.';
   const pawn = chess.findPiece({ type: 'p', color: 'w' })[0];
+  const alone = chess.findPiece({ type: 'r', color: 'w' }).length === 1 && !pawn && !chess.findPiece({ type: 'q', color: 'w' }).length;
+  if (alone && !(move.piece === 'k' && steps(mine, theirs) < apart)) {
+    const reason = rookReason(fen, chess, roomBefore, room);
+    if (reason) return reason;
+  }
   if (move.piece === 'k') {
     if (mine[0] === theirs[0] && Math.abs(Number(mine[1]) - Number(theirs[1])) === 2) return 'Your kings face each other, and their king has to give way.';
     if (pawn && steps(mine, pawn[0] + '8') === 1 && steps(move.from, pawn[0] + '8') > 1) return `Your king guards ${pawn[0]}8, where the pawn will become a queen.`;
@@ -115,6 +121,24 @@ function whatItDoes(fen: string, uci: string): string | null {
   if (other && move.piece === 'r' && steps(move.from, theirs) <= 1 && steps(move.to, theirs) > 1) return 'Their king was next to the rook. Now the rook is safely away.';
   if (other && move.piece === 'r' && Math.abs(Number(move.to[1]) - Number(theirs[1])) === 1 && move.from[1] !== move.to[1]) return `The rook holds row ${move.to[1]}, so their king can't cross it.`;
   if (room < roomBefore) return room === 1 ? 'Their king has no square to step to now, so look for the check.' : `It shrinks the box: their king has ${room} squares to walk on, down from ${roomBefore}.`;
+  return null;
+}
+
+/** King and rook against king: what a move does beyond a smaller box. */
+function rookReason(fen: string, chess: Chess, roomBefore: number, room: number): string | null {
+  const before = new Chess(fen);
+  const move = before.moves({ verbose: true }).find(m => m.after === chess.fen())!;
+  const [mine, theirs] = kings(chess);
+  const rook = chess.findPiece({ type: 'r', color: 'w' })[0];
+  const answers = chess.moves({ verbose: true });
+  const edge = (s: string) => Math.min('abcdefgh'.indexOf(s[0]), 7 - 'abcdefgh'.indexOf(s[0]), Number(s[1]) - 1, 8 - Number(s[1]));
+  const chased = before.attackers(move.from, 'b').length > 0;
+  if (chess.isCheck()) return answers.length && answers.every(m => edge(m.to) < edge(theirs)) ? 'Check. Their king has to step back towards the edge.' : room < roomBefore ? null : 'Check. Their king has to leave this row or file.'.replace('row or file', rook[1] === theirs[1] ? 'row' : 'file');
+  if (move.piece === 'r' && room < roomBefore) return null;
+  if (move.piece === 'r' && chased && steps(rook, theirs) > 1) return 'Their king was next to the rook. Now the rook is safely away.';
+  if (answers.length === 1) return `Their king has only one move, to ${answers[0].to}.`;
+  if (move.piece === 'k' && steps(mine, rook) === 1 && steps(move.from, rook) > 1) return 'Your king guards the rook, so their king can never take it.';
+  if (move.piece === 'r' && room === roomBefore) return 'This keeps the box the same size. Now it is their turn, and their king has to move.';
   return null;
 }
 
@@ -162,8 +186,51 @@ function lead(fen: string, uci: string): number {
 /** How many moves slower than the fastest win a move of the method may be. */
 const PATIENCE = 4;
 
+/** King and rook: of the quickest wins, the one that leaves their king the smallest box, and can be explained. Each one brings checkmate closer, so no position comes back. */
+function shrink(chess: Chess, wins: { uci: string; mate: number }[]): { uci: string; reason: string | null } {
+  const fen = chess.fen();
+  const rated = wins
+    .filter(w => w.mate === wins[0].mate)
+    .map(({ uci }) => {
+      const board = new Chess(fen);
+      playUci(board, uci);
+      const reason = whatItDoes(fen, uci);
+      return { uci, reason, score: progress(board) + (reason ? 0 : 100) };
+    });
+  return rated.reduce((a, b) => (b.score < a.score ? b : a));
+}
+
+/** At most this many squares for their king counts as a box: for the queen, and for a rook that holds the row next to it. */
+const BOX = { queen: 16, rook: 32 };
+
+/** Which of the three steps of the queen or rook ending you are at: 0 build the box, 1 bring your king and shrink it, 2 finish at the edge. Ask on your turn. */
+export function stepOf(finish: Finish, chess: Chess): 0 | 1 | 2 {
+  const [mine, theirs] = kings(chess);
+  const room = roam(chess);
+  if (/[ah]|[18]/.test(theirs) && room <= 8 && steps(mine, theirs) <= 3) return 2;
+  return room > (finish.id === 'queen' ? BOX.queen : BOX.rook) ? 0 : 1;
+}
+
+/** Your own king covers squares too, and gives a few back as it walks. */
+const SLACK = 3;
+
+/** Their king got clearly more room from your move. `before` is the position you moved in, `after` the one it led to. Never true of a quickest win with king and rook. */
+export function letOut(before: Chess, after: Chess): boolean {
+  if (after.isGameOver() || roam(after) <= roam(before) + SLACK) return false;
+  const wins = rookWins(before);
+  const mate = wins?.find(w => placed(before, w.uci) === placed(after))?.mate;
+  return !mate || mate > wins![0].mate;
+}
+function placed(chess: Chess, uci?: string): string {
+  const board = new Chess(chess.fen());
+  if (uci) playUci(board, uci);
+  return board.fen().split(' ')[0];
+}
+
 /** A move that follows the method being taught, chosen from Stockfish's near-fastest wins, and what it does. */
 export function teachingMove(finish: Finish, chess: Chess, lines: Line[]): { uci: string; reason: string | null } {
+  const exact = finish.goal === 'mate' ? rookWins(chess) : null;
+  if (exact?.length) return shrink(chess, exact);
   // A slow device may not see far. Never teach a move that stalemates or leaves a piece to be taken.
   const sound = lines.filter(({ pv }) => {
     const board = new Chess(chess.fen());

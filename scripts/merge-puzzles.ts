@@ -1,5 +1,5 @@
 /* Joins the files from make-puzzles into src/puzzles.json, without near-copies.
-   The first six positions of each kind are kept for check-ups, so they are picked from the middle of the range.
+   The first six positions of each kind are kept for the first three check-ups (src/drills.ts picks six more like them for the rest), so they are picked from the middle of the range.
    Devices remember positions by their place in this file. To add more later, add them at the end.
    Usage: node --experimental-strip-types scripts/merge-puzzles.ts <file.json>... */
 import { readFileSync, writeFileSync } from 'node:fs';

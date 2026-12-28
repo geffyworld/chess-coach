@@ -15,7 +15,7 @@ const FINDS: HabitId[] = ['forcing', 'fork', 'pin', 'guard', 'threat', 'air', 'c
 /** The same piece left in the same danger this many plies apart is one story. */
 const SAME_STORY = 12;
 
-const isFind = ({ advice }: Note) => (advice.grade === 'best' || advice.grade === 'good') && !!advice.habit && FINDS.includes(advice.habit);
+const isFind = ({ advice }: Note) => (advice.grade === 'best' || advice.grade === 'good') && ((!!advice.habit && FINDS.includes(advice.habit)) || !!advice.won);
 
 /** A slip without a lesson in it is worth less of your time, unless it cost a lot. */
 const weight = ({ advice }: Note) => (advice.habit || advice.loss >= BIG ? advice.loss : advice.loss / 2);
@@ -32,10 +32,13 @@ export function keyMoments(notes: Note[]): Note[] {
     if (!known || mateFirst(known, note) > 0 || (mateFirst(known, note) === 0 && known.advice.loss < note.advice.loss)) slips.set(note.ply, note);
   }
   const worst = [...slips.values()].sort((a, b) => mateFirst(a, b) || weight(b) - weight(a));
-  const separate = worst.filter(
-    (note, i) => note.advice.missedMate || !story(note) || !worst.slice(0, i).some(other => story(other) === story(note) && Math.abs(other.ply - note.ply) <= SAME_STORY)
-  );
-  const finds = notes.filter(n => isFind(n) && !slips.has(n.ply) && !n.undone);
+  // One better move is one lesson, however often you passed it by.
+  const told = (note: Note, other: Note) =>
+    (!!note.advice.betterMove && note.advice.betterMove === other.advice.betterMove) ||
+    (!!story(note) && story(other) === story(note) && Math.abs(other.ply - note.ply) <= SAME_STORY);
+  const separate = worst.filter((note, i) => note.advice.missedMate || !worst.slice(0, i).some(other => told(note, other)));
+  // The most valuable thing you won comes first.
+  const finds = notes.filter(n => isFind(n) && !slips.has(n.ply) && !n.undone).sort((a, b) => (b.advice.won ?? 0) - (a.advice.won ?? 0));
   const room = finds.length ? USUAL - 1 : USUAL;
   const picked = separate.filter((note, i) => i < room || note.advice.missedMate || weight(note) >= BIG).slice(0, finds.length ? MOST - 1 : MOST);
 

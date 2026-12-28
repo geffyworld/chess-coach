@@ -56,6 +56,17 @@ describe('key moments', () => {
     const picked = keyMoments([note(0, 'weak', 14), note(2, 'weak', 13), note(4, 'weak', 9, 'guard'), note(6, 'weak', 9, 'count'), note(8, 'weak', 9, 'fork'), note(10, 'weak', 8, 'pin'), note(12, 'weak', 8, 'king')]);
     expect(picked.map(n => n.ply)).toEqual([4, 6, 8, 10, 12]);
   });
+  it('shows the same better move once, and the biggest thing you won as the find', () => {
+    const passed = (ply: number, loss: number) => {
+      const n = note(ply, 'weak', loss, 'develop');
+      n.advice.betterMove = 'e2e4';
+      return n;
+    };
+    const queen = note(20, 'best', 0, 'forcing');
+    queen.advice.won = 9;
+    expect(keyMoments([passed(2, 8), passed(4, 12), passed(6, 9), note(8, 'best', 0, 'guard'), queen]).map(n => n.ply)).toEqual([4, 8, 20]);
+    expect(keyMoments([...slips([20, 20, 20]), note(8, 'best', 0, 'guard'), queen]).map(n => n.ply)).toEqual([0, 2, 4, 20]);
+  });
 });
 
 it('counts days across the end of a month', () => {
