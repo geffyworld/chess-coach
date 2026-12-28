@@ -43,5 +43,5 @@ const FACES: Record<string, Face> = {
 /** A round portrait. The name beside it says who it is. */
 export function face(level: number): string {
   const { disc, art } = FACES[LEVELS[level].id];
-  return `<svg class="face" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="${disc}"/>${art}</svg>`;
+  return `<svg class="face" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="${disc}" stroke="none"/>${art}</svg>`;
 }
