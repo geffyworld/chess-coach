@@ -1,6 +1,6 @@
 /* Lessons, drills, the warm-up and the check-up: a board, a question and a way forward. */
 import { Board } from '../board.ts';
-import { DRILLS, PUZZLE_KINDS, ROUND, checkup, firstCheckup, round, type DrillId, type Puzzle, type PuzzleId, type PuzzleKind } from '../drills.ts';
+import { CHECKUPS, DRILLS, PUZZLE_KINDS, ROUND, checkup, firstCheckup, round, type DrillId, type Puzzle, type PuzzleId, type PuzzleKind } from '../drills.ts';
 import { Exercise, lessonTask, mistakeTask, puzzleTask, type Task } from '../exercise.ts';
 import { icon } from '../icons.ts';
 import { LESSONS, type Lesson } from '../lessons.ts';
@@ -218,23 +218,29 @@ const shuffled = <T>(list: T[]) => list.map(x => [Math.random(), x] as const).so
 const SHORT = 5;
 const LESSONS_FOR_FULL = 3;
 const REVIEW = 3;
+/** With more missed questions waiting than this, they fill the warm-up. */
+const BACKLOG = 6;
 
 /** What you got wrong lately, one question from an old lesson, then fresh ones from lessons you have finished. */
 function warmupItems(app: App): Item[] {
   const size = store.lessons().length < LESSONS_FOR_FULL ? SHORT : ROUND;
-  const puzzle = (id: PuzzleId) => puzzleItem(app, id, store.practised(id[0]) >= FAMILIAR);
+  const boosted = store.boost();
+  // What you got wrong says what to look for again, until you have solved it once.
+  const puzzle = (id: PuzzleId, missed = false) => puzzleItem(app, id, !missed && !boosted.includes(id[0]) && store.practised(id[0]) >= FAMILIAR);
   const items = store.dueMistakes().slice(0, REVIEW).map(m => mistakeItem(app, m));
-  for (const due of store.dueMisses().slice(0, Math.min(REVIEW, size - 2 - items.length)))
+  const recall = store.recall();
+  const misses = store.dueMisses();
+  const room = size - items.length;
+  for (const due of misses.slice(0, misses.length > BACKLOG ? room - (recall ? 1 : 0) : Math.min(REVIEW, room - 2)))
     items.push(
       'puzzle' in due
-        ? puzzle([due.puzzle.kind, due.puzzle.i])
+        ? puzzle([due.puzzle.kind, due.puzzle.i], due.puzzle.solved === 0)
         : { ...lessonItem(lessonWith(due.lesson.id), due.lesson.step), answered: right => store.answerLessonMiss(due.lesson, right) }
     );
-  const recall = store.recall();
   if (recall) items.push({ ...lessonItem(lessonWith(recall.id), recall.step), answered: right => store.answerRecall(recall, right) });
 
   const learned = learnedKinds();
-  const boost = store.boost().filter(kind => learned.includes(kind));
+  const boost = boosted.filter(kind => learned.includes(kind));
   const kinds = [...boost, ...shuffled(learned.filter(kind => !boost.includes(kind)))];
   const rounds = kinds.map(kind => ({ kind, ids: round(kind, store.seen(kind)).ids, used: 0 }));
   for (let i = 0; items.length < size; i++) {
@@ -314,16 +320,26 @@ export class CheckupScreen extends Work {
     const { before, score, count, first } = this;
     const up = before ? score - before.right : 0;
     const weak = store.checkups().at(-1)?.weak ?? [];
+    const learned = learnedKinds();
+    // Don't send anyone to something their lessons haven't covered yet.
+    const work = weak.find(kind => learned.includes(kind)) ?? (nextLesson() ? undefined : weak[0]);
+    const fulls = store.checkups().length - 1;
     const small = first ? 'This is your starting point' : before ? `Last time: ${before.right} of ${before.of}` : 'We check again in two weeks';
     const line = first
       ? score === count
         ? 'A strong start.'
         : 'Your lessons cover the rest.'
-      : weak.length
-        ? `Work on: ${DRILLS[weak[0]].name}`
-        : before && Math.abs(up) < REAL_CHANGE
-          ? 'About the same as last time'
-          : 'Same test, new positions';
+      : work
+        ? `Work on: ${DRILLS[work].name}`
+        : weak.length
+          ? 'Your next lessons cover the rest'
+          : !before
+            ? 'Now we have a score to beat'
+            : Math.abs(up) < REAL_CHANGE
+              ? 'About the same as last time'
+              : fulls > CHECKUPS
+                ? 'Same test as before'
+                : 'Same test, new positions';
     return card(`<strong class="score">${score} of ${count}</strong>${up >= REAL_CHANGE ? `<span class="best">Up ${up}</span>` : ''}`, small, line);
   }
   protected endActions(): string {

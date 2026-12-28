@@ -89,23 +89,17 @@ export class FinishScreen implements Screen {
     this.app.redraw();
   }
 
-  /** For a checkmate: a move that follows the method, not just the fastest one. */
+  /** A move that follows the method, not just the fastest one. */
   private async lesson(): Promise<{ uci: string; reason: string | null } | null> {
-    if (this.finish.goal !== 'mate') {
-      const fen = this.chess.fen();
-      try {
-        const [line] = await preferQueen(this.app.engine, fen, await this.app.engine.search(fen, { depth: 18, movetime: 700 }));
-        return line ? { uci: line.pv[0], reason: null } : null;
-      } catch {
-        this.app.engineState = 'broken';
-        return null;
-      }
-    }
     // You may move or take back before the answer comes, and it belongs to the position you asked about.
     const asked = new Chess(this.chess.fen());
+    const { engine } = this.app;
+    const { goal } = this.finish;
     try {
-      const lines = await this.app.engine.search(asked.fen(), { depth: 18, movetime: 1500, lines: 8 });
-      return lines.length ? teachingMove(this.finish, asked, lines) : null;
+      const lines = await engine.search(asked.fen(), goal === 'win' ? { depth: 18, movetime: 700 } : { depth: 18, movetime: 1500, lines: 8 });
+      const queens = goal === 'mate' ? lines : await preferQueen(engine, asked.fen(), lines);
+      if (!queens.length) return null;
+      return goal === 'win' ? { uci: queens[0].pv[0], reason: null } : teachingMove(this.finish, asked, queens);
     } catch {
       this.app.engineState = 'broken';
       return null;

@@ -1,4 +1,6 @@
 /* What to do next: today's steps, the habit to work on, and whether you are getting better. */
+import { Chess } from 'chess.js';
+import { playUci } from './board-facts.ts';
 import { CHECKUPS, DRILLS, PUZZLE_KINDS, type DrillId, type PuzzleKind } from './drills.ts';
 import { FINISHES, type Finish } from './finish.ts';
 import { HABITS, HABIT_IDS, type HabitId } from './habits.ts';
@@ -147,9 +149,15 @@ export function todayPlan(): { steps: PlanStep[]; done: boolean; back: boolean }
       steps.push({ id: 'checkup', name: store.checkups().length > (today.checkup ? 1 : 0) ? 'Check-up' : 'Find your starting point', path: 'checkup', done: !!today.checkup });
     else steps.push({ id: 'warmup', name: 'Warm-up', path: 'warmup', done: !!today.warmup });
   }
+  // A checkmate you have only read about is soon gone. The day after its lesson you play it out.
+  const last = store.lastTime();
+  const taught = last?.lesson ? lesson(last.lesson)?.finish : undefined;
+  const mate = FINISHES.find(f => f.id === taught && f.goal === 'mate');
+  const mateDue = !!mate && !today.lesson && (today.finish === mate.id || !store.finishDays()[mate.id]);
   const next = today.lesson ? lesson(today.lesson) : nextLesson();
-  if (next) steps.push({ id: 'lesson', name: next.name, path: `lesson/${next.id}`, done: !!today.lesson });
-  if (firstDay || !next) {
+  if (mateDue) steps.push({ id: 'finish', name: `Finish the win: ${mate.name}`, path: `finish/${mate.id}`, done: today.finish === mate.id });
+  else if (next) steps.push({ id: 'lesson', name: next.name, path: `lesson/${next.id}`, done: !!today.lesson });
+  if (!mateDue && (firstDay || !next)) {
     // On day one the drill practises the lesson. Later it takes the lesson's place.
     const won = next || today.drill ? null : today.finish ? FINISHES.find(f => f.id === today.finish)! : finishDue(today.day);
     const drill = today.drill ?? (next ? drillOf(next) : focusDrill());
@@ -164,7 +172,6 @@ export function todayPlan(): { steps: PlanStep[]; done: boolean; back: boolean }
   steps.push({ id: 'play', name: 'Play', path: 'play', done: played, part: moves && !played ? `${moves} of ${MOVES_A_DAY} moves` : undefined });
 
   // What you had no time for last time comes first, so that a few minutes a day still get you through everything.
-  const last = store.lastTime();
   const missed = (s: PlanStep): number => {
     if (!last || firstDay) return 3;
     if (s.id === 'play') return enoughMoves(last) ? 3 : 1;
@@ -225,8 +232,19 @@ export function outcome(g: FinishedGame): 'win' | 'loss' | 'draw' | null {
   return last >= DECIDED ? 'win' : last <= 100 - DECIDED ? 'loss' : 'draw';
 }
 
+const stalemate = (g: FinishedGame) => {
+  const chess = new Chess();
+  for (const uci of g.moves) playUci(chess, uci);
+  return chess.isStalemate();
+};
+
 /** A gentle next step after a game: less help or more, or another opponent. Never taken without asking. */
 export function offer(games: FinishedGame[] = store.games()): Offer | null {
+  // A won game that ended in a draw is worth practising while it still hurts.
+  if (games[0]?.result === 'draw' && games[0].chances.some(c => c.after >= DECIDED)) {
+    const { path, name } = stalemate(games[0]) ? { path: 'finish/queen', name: 'King and queen' } : practice('finish');
+    return { kind: 'finish', text: 'You were winning this one. Practise the finish?', yes: name, no: 'Not now', path };
+  }
   const { mode, level } = store.settings();
   const asked = store.offers();
   const free = (what: Offer['kind']) => asked[what] === undefined || store.played() - asked[what]! >= WAIT;

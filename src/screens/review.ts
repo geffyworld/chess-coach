@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { moveFrom, playUci } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
-import { adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
+import { adviceCard, followMoves, headline, mark, played, short, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
 import { Exercise, STOPPED, mistakeTask } from '../exercise.ts';
 import { HABITS, type HabitId } from '../habits.ts';
@@ -187,7 +187,7 @@ export class ReviewScreen implements Screen {
     const note = game.key[this.at];
     const under = `Move ${Math.floor(note.ply / 2) + 1}: ${this.said(note)}`;
     if (!trial) return adviceCard(note.advice, true, under);
-    if (trial.state === 'right') return `${headline('You fixed it', icon('check'), 'good', under)}<p>${trial.why}</p><p>${note.advice.why}</p>`;
+    if (trial.state === 'right') return `${headline('You fixed it', icon('check'), 'good', under)}<p>${trial.why}</p>${note.advice.reply ? `<p>${note.advice.why}</p>` : ''}`;
     if (trial.done) return adviceCard(note.advice, true, under);
     if (trial.state === 'failed') return STOPPED;
     if (trial.state === 'checking') return `${headline('Find a better move', icon('target'), 'plain', under)}<p class="thinking">Checking your move</p>`;
@@ -209,7 +209,7 @@ export class ReviewScreen implements Screen {
   }
 
   private said(note: Note): string {
-    return `${played('You', moveFrom(note.fen, note.move))}${note.undone ? ', taken back' : ''}`;
+    return `${short(moveFrom(note.fen, note.move))}${note.undone ? ', taken back' : ''}`;
   }
 
   private actions(): string {

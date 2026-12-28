@@ -6,6 +6,7 @@ import { QUESTIONS, adviceCard, followMoves, headline, mark, played, tracker } f
 import { isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
+import { face } from '../faces.ts';
 import { habitIcon, icon } from '../icons.ts';
 import { LEVELS } from '../opponent.ts';
 import { focus, offer, type Offer } from '../plan.ts';
@@ -138,7 +139,7 @@ export class PlayScreen implements Screen {
     const count = points === null || points === 0 ? '' : `${plural(Math.abs(points), 'point')} ${points > 0 ? 'ahead' : 'behind'}`;
     const { from } = this;
     const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
-    put(root, '.against', topRow(from?.review ?? '', `<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
+    put(root, '.against', topRow(from?.review ?? '', `${from ? '' : face(level)}<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
     if (game.phase !== 'judging' || this.slow || this.looking !== null) {
       tell(root, '.coach', this.coach());
       root.querySelector('.coach')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
@@ -256,7 +257,9 @@ export class PlayScreen implements Screen {
       result === 'stopped'
         ? 'You ended the game early.'
         : chess.isStalemate()
-          ? 'The player to move had no legal move and was not in check. That is stalemate.'
+          ? chess.turn() === finished!.me
+            ? 'You were not in check, but you had no legal move. That is stalemate, a draw.'
+            : 'Their king was not in check, but they had no legal move. That is stalemate, a draw.'
           : chess.isInsufficientMaterial()
             ? 'Neither side has enough pieces left to give checkmate.'
             : chess.isThreefoldRepetition()

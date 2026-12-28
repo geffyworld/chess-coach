@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Advice } from '../src/coach.ts';
 import { puzzleAt } from '../src/drills.ts';
 import type { HabitId } from '../src/habits.ts';
+import { betterLine } from '../src/coach-card.ts';
+import { face } from '../src/faces.ts';
+import { WarmupScreen } from '../src/screens/work.ts';
+import type { App } from '../src/ui.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { amount, checkupDue, finishDue, focus, focusDrill, givenAway, offer, practice, scores, stuckHabits, todayPlan, weakest } from '../src/plan.ts';
 import { LEVELS } from '../src/opponent.ts';
@@ -160,12 +164,15 @@ describe('today', () => {
     ['every third day', (d: number) => d % 3 === 0],
     ['on Mondays and Thursdays', (d: number) => d % 7 === 0 || d % 7 === 3],
     ['at weekends', (d: number) => d % 7 < 2]
-  ])('gets someone who practises %s through a lesson each time', (_, practises) => {
-    for (let d = 0, times = 1; times <= 12; d++) {
+  ])('gets someone who practises %s through a lesson, or its checkmate, each time', (_, practises) => {
+    for (let d = 0, times = 1, mates = 0; times <= 12; d++) {
       if (!practises(d)) continue;
       later(d);
-      for (const s of todayPlan().steps) doStep(s.id, s.path);
-      expect(store.lessons()).toHaveLength(times++);
+      const { steps } = todayPlan();
+      if (!steps.some(s => s.id === 'lesson')) mates++;
+      for (const s of steps) doStep(s.id, s.path);
+      expect(store.lessons()).toHaveLength(times++ - mates);
+      expect(mates).toBeLessThanOrEqual(2);
     }
   });
   it('gives someone who does one step a day a bit of everything', () => {
@@ -219,6 +226,39 @@ describe('today', () => {
     store.saveFocusRun(first);
     on('2027-01-05');
     expect(focusDrill()).not.toBe(first);
+  });
+});
+
+describe('practice that follows what happened', () => {
+  it('has you play out a checkmate the day after its lesson', () => {
+    const id = LESSONS.find(l => l.finish === 'two-rooks')!.id;
+    store.finishLesson(id, []);
+    on('2027-01-02');
+    const step = todayPlan().steps.find(s => s.id === 'finish');
+    expect(step).toMatchObject({ path: 'finish/two-rooks', done: false });
+    expect(todayPlan().steps.some(s => s.id === 'lesson' || s.id === 'drill')).toBe(false);
+    store.didFinish('two-rooks');
+    expect(todayPlan().steps.find(s => s.id === 'finish')?.done).toBe(true);
+    on('2027-01-03');
+    expect(todayPlan().steps.some(s => s.id === 'lesson')).toBe(true);
+    expect(todayPlan().steps.some(s => s.id === 'finish')).toBe(false);
+  });
+  it('fills the warm-up with missed questions when many are waiting', () => {
+    for (let i = 0; i < 7; i++) store.answerPuzzle(['safe', i], false);
+    on('2027-01-02');
+    const missed = store.misses().map(m => m.fen);
+    const warmup = new WarmupScreen({ engine: {}, redraw() {} } as unknown as App) as unknown as { items: { open(): { fen: string } }[] };
+    expect(warmup.items.length).toBe(5);
+    expect(warmup.items.every(item => missed.includes(item.open().fen))).toBe(true);
+  });
+  it("doesn't say the same thing twice", () => {
+    const { advice } = note(0, 40);
+    const same = { ...advice, why: 'Pawn to d4 takes the middle.', reason: 'It takes the middle.' };
+    expect(betterLine(same)).toBe('');
+    expect(betterLine({ ...same, why: 'It loses a knight.' })).toContain('Pawn to d4. It takes the middle.');
+  });
+  it('has a face for every opponent', () => {
+    expect(new Set(LEVELS.map((_, i) => face(i))).size).toBe(LEVELS.length);
   });
 });
 
@@ -297,6 +337,23 @@ describe('offers after the game', () => {
     store.addGame(game({ extra: 22 }));
     expect(offer()).toMatchObject({ kind: 'finish', path: 'finish/two-rooks' });
     store.saveOffer('finish');
+    expect(offer()).toBeNull();
+  });
+});
+
+describe('a won game that ends in a draw', () => {
+  const won = [{ ply: 0, after: 97 }] as FinishedGame['chances'];
+  // The shortest stalemate there is, by Sam Loyd.
+  const stalemate = 'e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6'.split(' ');
+  it('offers the finish straight away, even just after a no', () => {
+    store.saveOffer('finish');
+    store.addGame(game({ result: 'draw', chances: won }));
+    expect(offer()).toMatchObject({ kind: 'finish', path: 'finish/two-rooks' });
+    store.addGame(game({ result: 'draw', chances: won, moves: stalemate }));
+    expect(offer()).toMatchObject({ path: 'finish/queen' });
+  });
+  it('says nothing about an even draw', () => {
+    store.addGame(game({ result: 'draw', chances: [{ ply: 0, after: 60 }] as FinishedGame['chances'] }));
     expect(offer()).toBeNull();
   });
 });

@@ -9,6 +9,9 @@ import { cap } from './ui.ts';
 /** "They played knight to f3", "You castled" */
 export const played = (who: 'You' | 'They', move: Move) => (move.isKingsideCastle() || move.isQueensideCastle() ? `${who} castled` : `${who} played ${say(move)}`);
 
+/** "knight to f3", "castled" */
+export const short = (move: Move) => (move.isKingsideCastle() || move.isQueensideCastle() ? 'castled' : say(move));
+
 export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'good' | 'plain' | 'won' = 'plain', under = '') =>
   `<header class="say ${tone}"><span class="tile">${tile}</span><div><h2>${title}</h2>${under ? `<p class="under">${under}</p>` : ''}</div></header>`;
 
@@ -26,11 +29,11 @@ export function chance(advice: Advice): string {
 /** The explanation already names the better move. */
 const told = ({ why, better }: Advice) => why.toLowerCase().includes(better!.toLowerCase().replace(/, check(mate)?$/, ''));
 
-/** The better move and why it is good. */
+/** The better move and why it is good. Never the same thing twice. */
 export function betterLine(advice: Advice): string {
   const reason = advice.reason ? ` ${advice.reason}` : '';
   if (!advice.better) return '';
-  if (told(advice)) return reason ? `<p class="better">${reason.trim()}</p>` : '';
+  if (told(advice)) return reason && advice.reply ? `<p class="better">${reason.trim()}</p>` : '';
   return `<p class="better"><b>${advice.grade === 'good' ? 'Even stronger' : 'Better'}:</b> ${advice.better}.${reason}</p>`;
 }
 

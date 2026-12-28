@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import { playUci } from '../board-facts.ts';
 import { Board } from '../board.ts';
 import { QUESTIONS } from '../coach-card.ts';
+import { face } from '../faces.ts';
 import { HABITS } from '../habits.ts';
 import { habitIcon, icon, type IconName } from '../icons.ts';
 import { LEVELS } from '../opponent.ts';
@@ -51,7 +52,7 @@ export class HomeScreen implements Screen {
     const initial = (i: number) => DAY[(new Date().getDay() + 1 + i) % 7];
 
     root.innerHTML = `<div class="page home"><header><h1 tabindex="-1">${greeting}${name ? `, ${escape(name)}` : ''}</h1><a class="btn plain gear" href="#/settings" aria-label="Settings">${icon('gear')}</a></header>
-      <section class="card now-playing"><div class="boardbox"></div><div class="bar"><div><h2>${LEVELS[game?.level ?? level].who}</h2><p>${
+      <section class="card now-playing"><div class="boardbox"></div><div class="bar">${face(game?.level ?? level)}<div><h2>${LEVELS[game?.level ?? level].who}</h2><p>${
         game ? `Move ${chess.moveNumber()}, ${chess.turn() === game.me ? 'your' : 'their'} turn` : 'Ready when you are'
       }</p></div>${game ? link('play', 'Continue', 'main', 'play') : link(store.played() ? 'new' : 'play', 'New game', 'plain', 'play')}</div></section>
       <div class="side"><section><h2 class="${plan.done ? 'all-done' : ''}">${title}</h2><ol class="today">${plan.steps.map(step).join('')}</ol></section>
