@@ -10,8 +10,16 @@ const FEWEST = 3;
 const BIG = 25;
 /** Habits that mean you spotted something, not only that you followed a routine. */
 const FINDS: HabitId[] = ['forcing', 'fork', 'pin', 'guard', 'threat', 'air', 'count'];
+/** The same piece left in the same danger this many plies apart is one story. */
+const SAME_STORY = 12;
 
-const isFind = ({ advice }: Note) => advice.grade === 'best' && !!advice.habit && FINDS.includes(advice.habit);
+const isFind = ({ advice }: Note) => (advice.grade === 'best' || advice.grade === 'good') && !!advice.habit && FINDS.includes(advice.habit);
+
+/** A slip without a lesson in it is worth less of your time, unless it cost a lot. */
+const weight = ({ advice }: Note) => (advice.habit || advice.loss >= BIG ? advice.loss : advice.loss / 2);
+
+/** What was lost where, so that one forgotten piece makes one moment. */
+const story = ({ advice }: Note) => (advice.habit && advice.reply ? `${advice.habit} ${advice.reply.slice(2, 4)}` : null);
 
 export function keyMoments(notes: Note[]): Note[] {
   // Trying one move twice is one moment: keep the costliest try, and drop the good move that followed it.
@@ -21,15 +29,19 @@ export function keyMoments(notes: Note[]): Note[] {
     const known = slips.get(note.ply);
     if (!known || known.advice.loss < note.advice.loss) slips.set(note.ply, note);
   }
-  const worst = [...slips.values()].sort((a, b) => b.advice.loss - a.advice.loss);
-  const picked = worst.filter((note, i) => i < USUAL || note.advice.loss >= BIG).slice(0, MOST);
+  const worst = [...slips.values()].sort((a, b) => weight(b) - weight(a));
+  const separate = worst.filter(
+    (note, i) => !story(note) || !worst.slice(0, i).some(other => story(other) === story(note) && Math.abs(other.ply - note.ply) <= SAME_STORY)
+  );
+  const finds = notes.filter(n => isFind(n) && !slips.has(n.ply) && !n.undone);
+  const room = finds.length ? USUAL - 1 : USUAL;
+  const picked = separate.filter((note, i) => i < room || weight(note) >= BIG).slice(0, finds.length ? MOST - 1 : MOST);
 
-  const finds = notes.filter(n => isFind(n) && !slips.has(n.ply));
   // One good find is always worth seeing, and more of them fill up a short list.
   const variety = finds.filter((n, i) => finds.findIndex(other => other.advice.habit === n.advice.habit) === i);
   for (const find of [...variety, ...finds]) {
     if (picked.includes(find)) continue;
-    if (picked.length >= FEWEST && (picked.length >= USUAL || picked.some(isFind))) break;
+    if (picked.length >= FEWEST && picked.some(isFind)) break;
     picked.push(find);
   }
   return picked.sort((a, b) => a.ply - b.ply);
