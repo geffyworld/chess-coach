@@ -5,6 +5,7 @@ import { moveFrom, playUci } from '../src/board-facts.ts';
 import { hint, judge, study } from '../src/coach.ts';
 import { winChance } from '../src/engine.ts';
 import { LEVELS, opponentMove } from '../src/opponent.ts';
+import type { LastMove } from '../src/reasons.ts';
 import { nodeEngine } from './node-engine.ts';
 
 const games = Number(process.argv[2] ?? 4);
@@ -18,12 +19,13 @@ const samples: Record<string, string[]> = {};
 
 for (let game = 0; game < games; game++) {
   const chess = new Chess();
+  let last: LastMove | undefined;
   while (!chess.isGameOver() && chess.history().length < 90 && Date.now() < until) {
     const fen = chess.fen();
-    const uci = await opponentMove(engine, fen, LEVELS[game % 2], { random });
+    const uci = await opponentMove(engine, fen, LEVELS[game % LEVELS.length], { random });
     const lines = await study(engine, fen);
-    const advice = await judge(engine, fen, lines, uci);
-    const help = await hint(engine, fen, lines);
+    const advice = await judge(engine, fen, lines, uci, last);
+    const help = await hint(engine, fen, lines, last);
     add('moves');
     add(`hint: ${help.title.replace(/knight|bishop|rook|queen|pawn/, '...')}`);
     if (!help.reason) add('hint without a reason');
@@ -42,13 +44,14 @@ for (let game = 0; game < games; game++) {
       const claim = advice.why.replace(/ on [a-h][1-8]/, '');
       const list = (samples[(wrong ? 'DISAGREE ' : '') + (advice.habit ?? 'none')] ??= []);
       if (list.length < 7) list.push(`${fen} | ${moveFrom(fen, uci).san} | ${advice.why} | ${advice.better}: ${advice.reason} | given ${advice.given} pause ${advice.pause} | ${deep.cp} vs ${better.cp}`);
+      if (!advice.reason) add('slip without a reason');
       if (/undefined|null|NaN/.test(claim)) add('BROKEN TEXT');
     } else {
       const list = (samples[`praise ${advice.habit ?? 'none'}`] ??= []);
       if (list.length < 3) list.push(`${fen} | ${moveFrom(fen, uci).san} | ${advice.why}`);
-      if (!advice.habit) add(/solid move/.test(advice.why) ? 'praise with nothing to say' : 'praise with a reason only');
+      if (!advice.habit) add(/strong move|good move/i.test(advice.why) ? 'praise with nothing to say' : 'praise with a reason only');
     }
-    playUci(chess, uci);
+    last = { uci, captured: playUci(chess, uci).captured };
   }
 }
 console.log(count);

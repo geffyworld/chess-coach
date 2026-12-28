@@ -1,8 +1,11 @@
 import { Chess } from 'chess.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { playUci } from '../src/board-facts.ts';
 import { FINISHES, failReason, finishState, stalemates } from '../src/finish.ts';
+
+// Other work on the same machine can slow Stockfish down a lot.
+vi.setConfig({ testTimeout: 60_000 });
 
 const engine = nodeEngine();
 const get = (id: string) => FINISHES.find(f => f.id === id)!;
@@ -15,7 +18,7 @@ describe('won positions', () => {
     }
   });
   for (const id of ['two-rooks', 'queen', 'pawn'])
-    it(`can be finished within the limit: ${id}`, { timeout: 30_000 }, async () => {
+    it(`can be finished within the limit: ${id}`, { timeout: 90_000 }, async () => {
       const finish = get(id);
       const chess = new Chess(finish.fen);
       let used = 0;

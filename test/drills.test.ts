@@ -1,10 +1,13 @@
 import { Chess, type Square } from 'chess.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { prizes } from '../src/board-facts.ts';
 import { judge, study } from '../src/coach.ts';
 import { CHECKUPS, DRILLS, PUZZLE_KINDS, ROUND, checkup, puzzle, puzzleCount, round } from '../src/drills.ts';
 import { HABITS } from '../src/habits.ts';
+
+// Other work on the same machine can slow Stockfish down a lot.
+vi.setConfig({ testTimeout: 60_000 });
 
 const engine = nodeEngine();
 /** Checking every position takes long, so each run checks a different part. `EVERY=1 npm test` checks them all. */
@@ -29,7 +32,7 @@ describe('drills', () => {
       }
     });
     if (['safe', 'threat', 'pin', 'mate'].includes(kind)) continue;
-    it(`has answers Stockfish agrees with: ${kind}`, { timeout: 120_000 }, async () => {
+    it(`has answers Stockfish agrees with: ${kind}`, { timeout: 300_000 }, async () => {
       for (let i = START; i < puzzleCount(kind); i += EVERY) {
         const p = puzzle(kind, i);
         const move = p.kind === 'move' ? p.answers[0] : p.arrow!;

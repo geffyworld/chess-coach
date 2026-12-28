@@ -25,7 +25,7 @@ export const DRILLS: Record<DrillId, Drill> = {
   fork: { name: 'Find the fork', habit: 'fork', line: 'One move, two targets' },
   pin: { name: 'Spot the pin', habit: 'pin', line: 'Pinned pieces are stuck' },
   mate: { name: 'Checkmate in one', habit: 'forcing', line: 'Look at every check' },
-  mixed: { name: 'A bit of everything', habit: 'threat', line: 'Threat? Forcing? Safe?' },
+  mixed: { name: 'A bit of everything', habit: 'threat', line: 'Threat? Check or capture? Safe?' },
   mistakes: { name: 'Your own mistakes', habit: 'threat', line: 'Ask what their move wants' }
 };
 
@@ -173,14 +173,6 @@ const KEPT = CHECKUPS * EACH;
 export const checkup = (form: number): Puzzle[] =>
   [0, 1].flatMap(i => KINDS.map(kind => puzzle(kind, (form % CHECKUPS) * EACH + i)));
 
-/** The first check-up: one easy question of each kind, all from White's side. */
-export const firstCheckup = (): Puzzle[] =>
-  KINDS.map(kind => {
-    // The third check-up is weeks away, so its positions may be used here too. The second one stays unseen.
-    const from = [0, 1, 4, 5].sort((a, b) => difficulty(ROWS[kind][a]) - difficulty(ROWS[kind][b]));
-    return puzzle(kind, from.find(i => ROWS[kind][i][0].includes(' w ')) ?? from[0]);
-  });
-
 const NAMED: Partial<Record<PuzzleKind, string>> = { free: 'This was a piece you could win.', fork: 'This was a fork.', mate: 'This was checkmate in one.' };
 
 /** The same position without saying what to look for. Only for kinds where the question is "find the move". */
@@ -194,12 +186,23 @@ const difficulty = ([fen]: Row) => fen.split(' ')[0].replace(/[^a-z]/gi, '').len
 /** Which button or side is right, so that a round doesn't have the same answer all the way through. */
 const flavour = (kind: PuzzleKind, [, answer]: Row) => (answer === 'none' ? 'none' : kind === 'blunder' || kind === 'count' ? String(answer.endsWith('+')) : '');
 
+/** The easiest position of each kind with White to move and something to find. Kept for the first check-up. */
+const FIRST = Object.fromEntries(
+  KINDS.map(kind => {
+    const fits = ROWS[kind].map((_, i) => i).filter(i => i >= KEPT && ROWS[kind][i][0].includes(' w ') && ROWS[kind][i][1] !== 'none');
+    return [kind, fits.reduce((a, b) => (difficulty(ROWS[kind][b]) < difficulty(ROWS[kind][a]) ? b : a))];
+  })
+) as Record<PuzzleKind, number>;
+
+/** The first check-up: one easy question of each kind, all from White's side. */
+export const firstCheckup = (): Puzzle[] => KINDS.map(kind => puzzle(kind, FIRST[kind]));
+
 /** Every position of a kind except the check-ups, easiest first and with the different answers spread evenly. */
 const LADDER = Object.fromEntries(
   KINDS.map(kind => {
     const groups = new Map<string, number[]>();
     ROWS[kind].forEach((row, i) => {
-      if (i >= KEPT) groups.set(flavour(kind, row), [...(groups.get(flavour(kind, row)) ?? []), i]);
+      if (i >= KEPT && i !== FIRST[kind]) groups.set(flavour(kind, row), [...(groups.get(flavour(kind, row)) ?? []), i]);
     });
     const placed = [...groups.values()].flatMap(list =>
       list.sort((a, b) => difficulty(ROWS[kind][a]) - difficulty(ROWS[kind][b])).map((i, at) => ({ i, at: (at + 0.5) / list.length }))

@@ -11,7 +11,7 @@ import { reasonFor, saved, takesCentre, takingBack, theirReason, type LastMove, 
 export type { LastMove } from './reasons.ts';
 
 /** The routine, for when no single habit stands out. */
-export const ROUTINE = 'Threat? Forcing? Safe?';
+export const ROUTINE = 'Threat? Check or capture? Safe?';
 
 export type Grade = 'best' | 'good' | 'weak' | 'bad';
 export const GRADE_NAME: Record<Grade, string> = { best: 'Best move', good: 'Good', weak: 'Could be better', bad: 'Mistake' };
@@ -160,7 +160,12 @@ export function teachable(fen: string, lines: Line[], last?: LastMove): { line: 
     const run = find(m => m.piece === 'k' || m.piece === 'p');
     if (run) return { line: run, habit: 'endgame' };
   }
-  const near = lines.find(l => lines[0].mate === null && l.mate === null && top - winChance(l) <= NEAR && lines[0].cp - l.cp <= 60 && reasonFor(fen, l.pv[0], false, last));
+  // A check for its own sake teaches nothing, so it is only suggested when it is Stockfish's own choice.
+  const near = lines.find((l, i) => {
+    if (lines[0].mate !== null || l.mate !== null || top - winChance(l) > NEAR || lines[0].cp - l.cp > 60) return false;
+    const reason = reasonFor(fen, l.pv[0], false, last);
+    return !!reason && (reason.kind !== 'check' || i === 0);
+  });
   return { line: near ?? lines[0], habit: null };
 }
 
