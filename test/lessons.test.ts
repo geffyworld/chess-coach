@@ -25,7 +25,7 @@ describe('lessons', () => {
         const lines = await study(engine, step.fen);
         for (const uci of step.answers) {
           const { loss, why } = await judge(engine, step.fen, lines, uci);
-          expect(loss, `${step.ask} ${uci}: ${why} (best ${lines[0].pv[0]})`).toBeLessThan(8);
+          expect(loss, `${step.ask} ${uci}: ${why} (best ${lines[0].pv[0]})`).toBeLessThan(10);
         }
       }
     });

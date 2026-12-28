@@ -127,11 +127,11 @@ export function teachable(fen: string, lines: Line[]): { line: Line; habit: Habi
     const box = [...close].sort((a, b) => room(a) - room(b))[0];
     if (room(box) < now) return { line: box, habit: 'finish' };
   }
+  const castle = find(isCastle);
+  if (castle && chess.moveNumber() > 3) return { line: castle, habit: 'king' };
   if (chess.moveNumber() <= OPENING) {
     const centre = chess.moveNumber() <= 3 && find(m => takesCentre(chess, m));
     if (centre) return { line: centre, habit: 'develop' };
-    const castle = find(isCastle);
-    if (castle) return { line: castle, habit: 'king' };
     const develop = find(m => atHome(chess, me).includes(m.from) && !/[ah]/.test(m.to[0])) ?? find(m => atHome(chess, me).includes(m.from));
     if (develop) return { line: develop, habit: 'develop' };
     const later = find(m => takesCentre(chess, m));
@@ -201,7 +201,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[]): Promise<
   const move = moveFrom(flipped, plan.pv[0]);
   if (isMate(move)) {
     result.threat = `They threaten checkmate with ${quietName(move)}.`;
-    if (!isMate(best)) result.title = 'Stop the checkmate';
+    if (!isMate(best)) result.title = best.san.endsWith('+') || !hasMate(after(fen, line.pv[0]).fen()) ? 'Stop the checkmate' : 'They threaten checkmate';
     result.squares = [];
   } else if (move.captured && gainOf(theirs, move) >= 1) {
     result.threat = `Their ${NAME[move.piece]} can take your ${NAME[move.captured]} on ${move.to}.`;
