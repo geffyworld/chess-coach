@@ -277,11 +277,9 @@ export class CheckupScreen extends Work {
   constructor(app: App) {
     const first = !store.checkups().length;
     const puzzles = first ? firstCheckup() : checkup(checkupForm());
-    super(app, 'progress', first ? 'Starting point' : 'Check-up', '', []);
+    const items = puzzles.map((p, i): Item => ({ open: () => puzzleTask([kindOf(i), 0], { silent: true, unsure: true, open: first ? undefined : app.engine }, p) }));
+    super(app, 'progress', first ? 'Starting point' : 'Check-up', '', items);
     this.puzzles = puzzles;
-    this.items = puzzles.map((p, i) => ({ open: () => puzzleTask([kindOf(i), 0], { silent: true, unsure: true, open: first ? undefined : app.engine }, p) }));
-    this.count = this.items.length;
-    this.exercise = this.open();
     this.opening = first ? `<p class="under">${this.count} quick questions. Most will be new to you. That's the point.</p>` : '';
   }
 
@@ -322,7 +320,7 @@ export class CheckupScreen extends Work {
         ? 'A strong start.'
         : 'Your lessons cover the rest.'
       : weak.length
-        ? `Work on: ${weak.slice(0, 3).map(kind => DRILLS[kind].name).join(', ')}`
+        ? `Work on: ${DRILLS[weak[0]].name}`
         : before && Math.abs(up) < REAL_CHANGE
           ? 'About the same as last time'
           : 'Same test, new positions';

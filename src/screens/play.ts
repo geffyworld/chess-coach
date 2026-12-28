@@ -225,12 +225,14 @@ export class PlayScreen implements Screen {
     const { hint, advice, question } = game;
     const { moves, mode } = game.saved;
     const after = game.answer === 'took it' ? ' They found it.' : game.answer === 'missed it' ? ' They missed it.' : '';
-    const recap = advice ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}${advice.fine ? ` ${advice.fine}` : ''}</span></p>` : '';
+    // On a small screen the offer to stop needs the room.
+    const recap = advice && !game.pause ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}${advice.fine ? ` ${advice.fine}` : ''}</span></p>` : '';
     const theirs = game.chess.history({ verbose: true }).at(-1);
     const under = theirs ? played('They', theirs) : 'You start';
     const habit = moves.length < 2 ? focus()?.habit : undefined;
     const last = habit ? `<p class="recap">${icon('star')}<span>Remember: <b>${HABITS[habit].line}</b></span></p>` : recap;
-    if (question) {
+    // A hint asked for after the question takes its place.
+    if (question && (game.asking || !hint)) {
       if (game.asking) return `${headline('What does their last move want?', icon('eye'), 'plain', under)}<p>Tap the piece they are after.</p>`;
       const right = question.chosen === (question.square ?? 'none');
       return `${headline(right ? 'Yes' : 'Look again', icon(right ? 'check' : 'alert'), right ? 'good' : 'weak', under)}<p>${game.threat ? `${game.threat.text} Now deal with it.` : 'No real threat this time. Your plan comes first.'}</p>`;
@@ -275,7 +277,7 @@ export class PlayScreen implements Screen {
     if (result === 'loss') return `${headline('They turned it round', icon('flag'), 'weak')}<p>Try once more.</p>`;
     if (slip) return `${headline(`It slipped again on move ${slip.fen.split(' ')[5]}`, icon('alert'), 'weak')}<p>${slip.advice.why}</p>`;
     if (result === 'draw') return `${headline("It's a draw", icon('flag'))}<p>Try once more, or carry on with the review.</p>`;
-    if (lead > 0) return `${headline(`You kept a ${lead}-point lead`, icon('check'), 'good')}<p>You gave nothing away.</p>`;
+    if (lead > 0) return `${headline('You kept your lead', icon('check'), 'good')}<p>${plural(lead, 'point')} ahead, and nothing given away.</p>`;
     if (chances.at(-1)!.after >= chances[0].after - 10) return `${headline('You held your ground', icon('check'), 'good')}<p>${plural(chances.length, 'move')} without giving anything away.</p>`;
     return `${headline('It got harder', icon('alert'), 'weak')}<p>Nothing was lost for free. Try once more.</p>`;
   }

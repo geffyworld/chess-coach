@@ -121,7 +121,7 @@ export class ReviewScreen implements Screen {
     if (!this.board) {
       const share = game.dropped === undefined ? '' : `Pieces given away: ${game.dropped}`;
       root.innerHTML = `<div class="stage review"><div class="boardbox"></div><aside aria-label="Review">
-        <div class="against">${topRow('progress', `<h1 tabindex="-1">${RESULT[game.result]}</h1><p>${share}</p>`)}</div><div class="graph"></div><nav class="steps" aria-label="Key moments"></nav>
+        <div class="against">${topRow('progress', `<h1 tabindex="-1">${game.result === 'stopped' ? 'Ended' : RESULT[game.result]}</h1><p>${share}</p>`)}</div><div class="graph"></div><nav class="steps" aria-label="Key moments"></nav>
         <section class="card coach" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { onMove: uci => void this.trial?.answer(uci) });
       // The dots are small, so a tap anywhere on the chart finds the nearest one.
@@ -222,8 +222,8 @@ export class ReviewScreen implements Screen {
     }
     if (trial?.state === 'failed') return button('reload-app', 'Reload', 'main', { icon: 'again' });
     if (trial && !trial.done) return button('show', 'Show me', 'plain', { icon: 'eye' });
-    const again = trial && this.canPlayOn ? link(`again/${placeAt(game.id, at)}`, 'Play on from here', 'plain', 'play') : '';
-    return again + button('next', at + 1 < game.key.length ? 'Next moment' : 'What to remember', 'main', { icon: 'forward' });
+    const again = trial && this.canPlayOn ? link(`again/${placeAt(game.id, at)}`, 'Play on', 'plain', 'play') : '';
+    return again + button('next', at + 1 < game.key.length ? 'Next moment' : 'Sum up', 'main', { icon: 'forward' });
   }
 }
 

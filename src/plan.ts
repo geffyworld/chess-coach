@@ -258,7 +258,7 @@ export function offer(games: FinishedGame[] = store.games()): Offer | null {
     if (mode === 'guide' && full.filter(g => g.mode === 'guide').length >= 2)
       return { kind: 'mode', text: 'You know the questions now. Ask them yourself next game.', yes: 'Think first', no: 'Keep the guide', mode: 'think' };
     const thinking = full.filter(g => g.mode === 'think');
-    if (mode === 'think' && thinking.length >= 5 && thinking.slice(0, 3).filter(careful).length >= 2)
+    if (mode === 'think' && thinking.length >= 5 && thinking.slice(0, 3).every(g => g.level === level) && thinking.slice(0, 3).filter(careful).length >= 2)
       return { kind: 'mode', text: 'Try one on your own. We go over it after.', yes: 'On my own', no: 'Keep the tips', mode: 'own' };
   }
   const { extra } = games[0] ?? {};
