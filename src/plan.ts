@@ -155,6 +155,11 @@ export function offer(games: FinishedGame[] = store.games()): Offer | null {
   const asked = store.offers();
   const free = (what: 'mode' | 'level') => asked[what] === undefined || store.played() - asked[what]! >= WAIT;
   const full = games.filter(g => g.result !== 'stopped');
+  const recent = full.filter(g => g.mode !== 'guide' && g.level === level).slice(0, 3);
+  const who = LEVELS[level].who;
+  const down = LEVELS[level - 1];
+  if (free('level') && down && recent.length === 3 && recent.every(g => g.result === 'loss'))
+    return { kind: 'level', text: `${who} is tough right now. Win one against ${down.who}?`, yes: `Play ${down.who}`, no: `Stay with ${who}`, level: level - 1 };
   if (free('mode')) {
     if (mode === 'guide' && full.filter(g => g.mode === 'guide').length >= 2)
       return { kind: 'mode', text: 'You know the questions now. Ask them yourself next game.', yes: 'Think first', no: 'Keep the guide', mode: 'think' };
@@ -162,14 +167,8 @@ export function offer(games: FinishedGame[] = store.games()): Offer | null {
     if (mode === 'think' && thinking.length >= 5 && thinking.slice(0, 3).filter(g => (g.given ?? 9) <= 2).length >= 2)
       return { kind: 'mode', text: 'Try one on your own. We go over it after.', yes: 'On my own', no: 'Keep the tips', mode: 'own' };
   }
-  if (free('level')) {
-    const recent = full.filter(g => g.mode !== 'guide' && g.level === level).slice(0, 3);
-    const up = LEVELS[level + 1];
-    const down = LEVELS[level - 1];
-    if (up && recent.filter(g => g.result === 'win').length >= 2)
-      return { kind: 'level', text: `You are beating ${LEVELS[level].who}. Ready for ${up.who}?`, yes: `Play ${up.who}`, no: `Stay with ${LEVELS[level].who}`, level: level + 1 };
-    if (down && recent.length === 3 && recent.every(g => g.result === 'loss'))
-      return { kind: 'level', text: `${LEVELS[level].who} is tough right now. Win one against ${down.who}?`, yes: `Play ${down.who}`, no: `Stay with ${LEVELS[level].who}`, level: level - 1 };
-  }
+  const up = LEVELS[level + 1];
+  if (free('level') && up && recent.filter(g => g.result === 'win').length >= 2)
+    return { kind: 'level', text: `You are beating ${who}. Ready for ${up.who}?`, yes: `Play ${up.who}`, no: `Stay with ${who}`, level: level + 1 };
   return null;
 }

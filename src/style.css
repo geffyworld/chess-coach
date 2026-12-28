@@ -655,7 +655,7 @@ nav[aria-label='Main'] a:focus-visible {
 .measure .btn {
   grid-column: 1 / -1;
 }
-.trend {
+.measure svg.trend {
   width: 100%;
   height: 44px;
   overflow: visible;
@@ -1479,7 +1479,7 @@ cg-board square.check {
   }
   .review .stage,
   .stage.review {
-    --board: min(100vw - var(--rail-size) - 40px, 100dvh - 540px);
+    --board: min(100vw - var(--rail-size) - 40px, 100dvh - 600px);
   }
   .review .graph {
     grid-column: 1;
@@ -1676,7 +1676,7 @@ cg-board square.check {
     width: min(100vw, 100dvh - 362px);
   }
   .stage.work .boardbox {
-    width: min(100vw, 100dvh - 320px);
+    width: min(100vw, 100dvh - 350px);
   }
   .stage .movebox {
     order: 0;

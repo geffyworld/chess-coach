@@ -66,11 +66,14 @@ export function put(root: ParentNode, selector: string, html: string): boolean {
 export function tell(root: ParentNode, selector: string, html: string): void {
   if (!put(root, selector, html)) return;
   const element = root.querySelector<HTMLElement>(selector)!;
+  // On a small screen, what you got right or wrong matters more than the question.
+  const result = element.querySelector<HTMLElement>('.result');
+  if (result) element.scrollTop += result.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom + 14;
   const title = element.querySelector('h2, .ask, .lead')?.textContent ?? '';
   if (element.dataset.title === title) return;
   element.dataset.title = title;
   element.classList.remove('fresh');
   void element.offsetWidth;
   element.classList.add('fresh');
-  element.scrollTop = 0;
+  if (!result) element.scrollTop = 0;
 }
