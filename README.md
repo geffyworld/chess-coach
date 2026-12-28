@@ -8,6 +8,8 @@ A private chess coach for a new player. You play a beatable opponent, and after 
 - `src/coach.ts` turns that verdict into a tip. It may only say things that come from Stockfish or from `src/board-facts.ts`, which reads captures, checks and loose pieces straight from the board. When no habit fits, it says so.
 - `src/opponent.ts` picks from Stockfish's ranked moves with beginner-sized slips. Stockfish's own rating limit starts at 1320, which is too strong for a first opponent.
 - `src/game.ts` runs the game, and `src/moments.ts` picks the key moments: usually three to five, never more than eight.
+- `src/plan.ts` decides what to do today, which habit to work on and when to suggest less help or another opponent. `src/store.ts` saves progress and brings mistakes back after 1, 3 and 7 days.
+- `src/finish.ts` holds won positions to play out against full-strength Stockfish.
 - `src/lessons.ts` holds the lessons. `src/puzzles.json` holds the drill positions, which come from practice games: `scripts/make-puzzles.ts` finds them and `scripts/merge-puzzles.ts` joins the results.
 - `src/screens/` holds one file per screen, and `src/main.ts` switches between them.
 - `src/sw.js` keeps the app working without a connection.

@@ -209,7 +209,7 @@ export class PlayScreen implements Screen {
     if (question) {
       if (game.asking) return `${headline('What does their last move want?', icon('eye'), 'plain', under)}<p>Tap the piece they are after.</p>`;
       const right = question.chosen === (question.square ?? 'none');
-      return `${headline(right ? 'Yes' : 'Look again', icon(right ? 'check' : 'alert'), right ? 'good' : 'weak', under)}<p>${game.threat ? `${game.threat.text} Now deal with it.` : 'Nothing is under attack. Your plan comes first.'}</p>`;
+      return `${headline(right ? 'Yes' : 'Look again', icon(right ? 'check' : 'alert'), right ? 'good' : 'weak', under)}<p>${game.threat ? `${game.threat.text} Now deal with it.` : 'No real threat this time. Your plan comes first.'}</p>`;
     }
     if (hint)
       return `${headline(hint.title, habitIcon(hint.threat ? 'threat' : hint.habit), hint.threat ? 'bad' : 'plain', under)}

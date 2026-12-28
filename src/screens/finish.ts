@@ -148,7 +148,7 @@ export class FinishScreen implements Screen {
     if (this.app.engineState === 'broken') return `${headline('The coach has stopped', icon('cross'), 'bad')}<p>Stockfish did not load. Check your connection, then reload.</p>`;
     if (this.app.engineState === 'loading') return `${headline('Getting ready', icon('sun'))}<p class="thinking">Loading Stockfish</p>`;
     if (state === 'won')
-      return `<div class="takeaway"><span class="disc">${icon('check')}</span><p>Done in ${plural(this.used, 'move')}${finish.par ? `. The fastest is ${finish.par}` : ''}</p><h2>${finish.line}</h2></div>`;
+      return `<div class="takeaway"><span class="disc">${icon('check')}</span><p>Done in ${plural(this.used, 'move')}${finish.par && this.used > finish.par ? `. The fastest is ${finish.par}` : ''}</p><h2>${finish.line}</h2></div>`;
     if (state === 'drawn') return `${headline("It's a draw", icon('flag'), 'weak')}<p>${this.chess.isThreefoldRepetition() ? 'The same position came up three times.' : 'The win slipped away.'} Take back and try another way.</p>`;
     if (state === 'late') return `${headline('Out of moves', icon('flag'), 'weak')}<p>You were winning all along. Go again and remember: <b>${finish.line}</b>.</p>`;
     return `${headline(GOAL[finish.goal], icon('target'), 'plain', 'You are White')}<p class="better">${finish.line}.</p>${
