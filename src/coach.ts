@@ -172,7 +172,8 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
     case 'forcing':
       return { title: 'Any check, capture or threat?', squares: [] };
   }
-  if (move.captured || isCheck(move)) return { title: 'Any check, capture or threat?', squares: [] };
+  if (forks(fen, move).length) return { title: 'Can one move attack two things?', squares: [] };
+  if (move.captured || isCheck(move) || reasonFor(fen, toUci(move))?.kind === 'attack') return { title: 'Any check, capture or threat?', squares: [] };
   if ('nbrq'.includes(move.piece)) return { title: `Can your ${NAME[move.piece]} do more?`, squares: [move.from] };
   return { title: ROUTINE, squares: [] };
 }
@@ -227,10 +228,14 @@ export function explain(fen: string, lines: Line[], mine: Line): Advice {
     if (!better && slip && advice.given >= 2 && !prizes(after(fen, advice.betterMove)).length) advice.reason = 'It leaves nothing for them to take.';
   }
   advice.chance = tested(fen, lines, mine, advice);
-  // Stopping the game is for lessons: a rule to learn, or something lost.
-  advice.pause = slip && (advice.habit !== null || advice.given >= 2);
+  // Stopping the game is for lessons: a rule to learn, or something lost. A small slow move only gets a word in passing.
+  const slow = advice.grade === 'weak' && advice.given === 0 && !!advice.habit && SLOW.includes(advice.habit);
+  advice.pause = slip && !slow && (advice.habit !== null || advice.given >= 2);
   return advice;
 }
+
+/** Habits about using your moves well, where one small slip does no harm yet. */
+const SLOW: HabitId[] = ['develop', 'king', 'trade', 'endgame', 'finish'];
 
 /** Material lost beyond what was lost anyway. */
 function givenAway(fen: string, best: Line, mine: Line): number {

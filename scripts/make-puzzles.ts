@@ -1,5 +1,5 @@
 /* Makes the drill positions: plays games between beginner-level opponents and keeps positions that Stockfish confirms.
-   Usage: node --experimental-strip-types scripts/make-puzzles.ts <seed> <seconds> <output.json> */
+   Usage: node --experimental-strip-types scripts/make-puzzles.ts <seed> <seconds> <output.json> [kinds, such as fork,mate] */
 import { writeFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { captureGain, forkTargets, gainOf, lineGain, material, moveFrom, passTurn, pinnedToKing, playUci, toUci, VALUE } from '../src/board-facts.ts';
@@ -16,6 +16,8 @@ const KINDS: Kind[] = ['blunder', 'safe', 'threat', 'free', 'count', 'fork', 'pi
 type Row = [fen: string, answer: string, last: string];
 const found = Object.fromEntries(KINDS.map(k => [k, [] as Row[]])) as Record<Kind, Row[]>;
 const LIMIT = 44;
+/** Forks and checkmates are rare, so they need runs of their own, with quick games between uneven players. */
+const ONLY = process.argv[5]?.split(',');
 
 /** What the side to move could win by capturing, square by square. */
 const prizes = (chess: Chess) =>
@@ -28,16 +30,17 @@ function sensible(chess: Chess): boolean {
   return '12'.includes(chess.findPiece({ type: 'k', color: 'w' })[0][1]) && '78'.includes(chess.findPiece({ type: 'k', color: 'b' })[0][1]);
 }
 
-while (Date.now() < until && KINDS.some(k => found[k].length < LIMIT)) {
+while (Date.now() < until && KINDS.some(k => (!ONLY || ONLY.includes(k)) && found[k].length < LIMIT)) {
   const chess = new Chess();
   const lasts: Partial<Record<string, string>> = {};
   let last = '';
-  const from = 6 + Math.floor(random() * 50); // so that some boards are nearly empty
+  const from = 6 + Math.floor(random() * (ONLY ? 12 : 50)); // so that some boards are nearly empty
   const used = new Map<Kind, number>(); // the same kind only once every twenty moves, for variety
-  const wants = (kind: Kind) => chess.history().length - (used.get(kind) ?? -99) >= 20 && found[kind].length < LIMIT;
+  const wants = (kind: Kind) => (!ONLY || ONLY.includes(kind)) && chess.history().length - (used.get(kind) ?? -99) >= 20 && found[kind].length < LIMIT;
   const balance = (kind: Kind, sign: string) => found[kind].filter(r => r[1].includes(sign)).length * 2 <= found[kind].length;
+  const strong = random() < 0.5 ? 'w' : 'b';
   const level = LEVELS[Math.floor(random() * 3)];
-  while (!chess.isGameOver() && chess.history().length < 90 && Date.now() < until) {
+  while (!chess.isGameOver() && chess.history().length < (ONLY ? 140 : 90) && Date.now() < until) {
     const fen = chess.fen();
     const me = chess.turn();
     const them = me === 'w' ? 'b' : 'w';
@@ -46,11 +49,15 @@ while (Date.now() < until && KINDS.some(k => found[k].length < LIMIT)) {
       used.set(kind, chess.history().length);
       found[kind].push([fen, answer, last]);
     };
-    const next = await opponentMove(engine, fen, level, { last: lasts[me], random });
+    const next = await opponentMove(engine, fen, ONLY ? LEVELS[me === strong ? 1 : 0] : level, { last: lasts[me], random });
+    if (chess.history().length >= from && !chess.isCheck()) {
+      const mates = chess.moves({ verbose: true }).filter(m => m.san.endsWith('#'));
+      // Checkmates come when one side is well ahead.
+      if (mates.length === 1 && Math.abs(material(chess, 'w')) <= 16) add('mate', toUci(mates[0]));
+    }
     if (chess.history().length >= from && !chess.isCheck() && sensible(chess)) {
       const moves = chess.moves({ verbose: true });
       const mates = moves.filter(m => m.san.endsWith('#'));
-      if (mates.length === 1) add('mate', toUci(mates[0]));
 
       const pins = pinnedToKing(chess, them).filter(s => chess.get(s)!.type !== 'p');
       if (pins.length === 1) add('pin', pins[0]);

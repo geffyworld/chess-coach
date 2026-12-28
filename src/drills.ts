@@ -125,10 +125,10 @@ export function puzzle(kind: PuzzleKind, index: number): Puzzle {
         : `No. After all the captures on ${move.to}, you have lost ${-gain}.`
     };
   }
+  const chess = new Chess(fen);
   const move = moveFrom(fen, answer);
   if (kind === 'mate') return { ...base, kind: 'move', ask: 'Give checkmate in one move.', solution: answer, why: `${cap(say(move))}.` };
-  if (kind === 'free') return { ...base, kind: 'move', ask: 'Win a piece with one capture.', solution: answer, why: `${cap(say(move))}, and you come out ahead.` };
-  const chess = new Chess(fen);
+  if (kind === 'free') return { ...base, kind: 'move', ask: 'Win a piece with one capture.', solution: answer, why: `${cap(say(move))}${isFree(chess, move) ? ', and nobody can take back' : ', and you come out ahead'}.` };
   playUci(chess, answer);
   const targets = forkTargets(chess, move.to);
   return {
