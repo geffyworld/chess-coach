@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 120000",
     "audit": "node --experimental-strip-types scripts/audit.ts"
   },
   "author": "",

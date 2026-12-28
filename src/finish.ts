@@ -1,7 +1,7 @@
 /* Won positions to play out: you are White, and only the finish is left to find. */
 import { Chess, type Square } from 'chess.js';
 import type { Line } from './engine.ts';
-import { playUci, toUci } from './board-facts.ts';
+import { playUci, prizes, toUci } from './board-facts.ts';
 import { reasonFor } from './reasons.ts';
 
 export type FinishGoal = 'mate' | 'promote' | 'win';
@@ -164,6 +164,13 @@ const PATIENCE = 4;
 
 /** A move that follows the method being taught, chosen from Stockfish's near-fastest wins, and what it does. */
 export function teachingMove(finish: Finish, chess: Chess, lines: Line[]): { uci: string; reason: string | null } {
+  // A slow device may not see far. Never teach a move that stalemates or leaves a piece to be taken.
+  const sound = lines.filter(({ pv }) => {
+    const board = new Chess(chess.fen());
+    playUci(board, pv[0]);
+    return board.isCheckmate() || (!board.isStalemate() && !prizes(board).length);
+  });
+  if (sound.length) lines = sound;
   const best = lines[0];
   const fen = chess.fen();
   let uci = best.pv[0];

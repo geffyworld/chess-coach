@@ -413,7 +413,9 @@ function verdict(fen: string, lines: Line[], mine: Line, last?: LastMove): Advic
   const costly = advice.given >= 2 && best.cp - mine.cp >= REAL;
   if (costly) advice.grade = advice.given >= 3 ? 'bad' : advice.grade === 'bad' ? 'bad' : 'weak';
   // Nothing better was there, so nothing was given away.
-  const doomed = advice.given >= 2 && !costly && !isSlip(advice.grade) ? victim(fen, mine.pv) : null;
+  // The line may still lose a piece, and then no trade on the way is worth praise.
+  const loses = advice.given >= 2 || lineGain(fen, mine.pv, me) <= -2;
+  const doomed = loses && !costly && !isSlip(advice.grade) ? victim(fen, mine.pv) : null;
   if (doomed) advice.given = 0;
   // The coach tells you to swap when you are ahead, so an even swap is never a slip while you keep winning.
   if (isSlip(advice.grade) && !costly && ahead && isSwap(chess, move) && advice.after >= 80) advice.grade = 'good';
