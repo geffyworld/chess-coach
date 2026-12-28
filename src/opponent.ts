@@ -24,10 +24,10 @@ export interface Level {
 
 export const LEVELS: Level[] = [
   { id: 'pip', name: 'First games', who: 'Pip', about: 'Often leaves pieces loose.', depth: 4, mate: 0.25, see: 0.35, careful: 0, slip: 700, worst: 950 },
-  { id: 'nell', name: 'Learner', who: 'Nell', about: 'Takes about half of what you leave loose.', depth: 5, mate: 0.4, see: 0.5, careful: 0.08, slip: 560, worst: 900 },
-  { id: 'maya', name: 'Steady', who: 'Maya', about: 'Sees most of what you leave loose.', depth: 6, mate: 0.6, see: 0.68, careful: 0.3, slip: 400, worst: 780 },
-  { id: 'omar', name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 7, mate: 0.85, see: 0.85, careful: 0.58, slip: 250, worst: 600 },
-  { id: 'vera', name: 'Club night', who: 'Vera', about: 'Rarely gives anything away.', depth: 9, mate: 1, see: 0.97, careful: 0.83, slip: 150, worst: 400 }
+  { id: 'nell', name: 'Learner', who: 'Nell', about: 'Takes more than half of what you leave loose.', depth: 5, mate: 0.4, see: 0.53, careful: 0.11, slip: 515, worst: 870 },
+  { id: 'maya', name: 'Steady', who: 'Maya', about: 'Sees most of what you leave loose.', depth: 5, mate: 0.55, see: 0.66, careful: 0.24, slip: 440, worst: 800 },
+  { id: 'omar', name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 6, mate: 0.75, see: 0.78, careful: 0.42, slip: 330, worst: 680 },
+  { id: 'vera', name: 'Club night', who: 'Vera', about: 'Takes nearly all you leave loose, and slips less often.', depth: 8, mate: 0.9, see: 0.87, careful: 0.56, slip: 260, worst: 560 }
 ];
 
 export const LEVEL_IDS = LEVELS.map(l => l.id);

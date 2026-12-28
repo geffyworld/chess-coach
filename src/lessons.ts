@@ -204,8 +204,8 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
       },
       {
         id: 'routine',
-        name: 'Threat? Forcing? Safe?',
-        line: 'Threat? Forcing? Safe?',
+        name: 'Threat? Check or capture? Safe?',
+        line: 'Threat? Check or capture? Safe?',
         drill: 'blunder',
         steps: [
           {
@@ -225,11 +225,11 @@ export const LESSON_GROUPS: { name: string; lessons: Lesson[] }[] = [
           },
           {
             kind: 'show',
-            text: 'Next, <b>Forcing?</b> Look for checks, captures and threats, because they <b>force an answer</b>. Last, <b>Safe?</b> Check what they can take after your move.',
+            text: 'Next, <b>Check or capture?</b> Look at every check, every capture and every threat. Last, <b>Safe?</b> Check what they can take after your move.',
             fen: '6k1/5ppp/8/1q6/8/2N5/5PPP/6K1 w - - 0 1',
             arrows: ['c3b5']
           },
-          { kind: 'move', ask: 'Find the forcing move.', fen: '6k1/5ppp/8/1q6/8/2N5/5PPP/6K1 w - - 0 1', answers: ['c3b5'], why: 'A capture that wins a queen.', hint: 'Which capture wins the most?' }
+          { kind: 'move', ask: 'Is there a check or a capture that wins something?', fen: '6k1/5ppp/8/1q6/8/2N5/5PPP/6K1 w - - 0 1', answers: ['c3b5'], why: 'A capture that wins a queen.', hint: 'Which capture wins the most?' }
         ]
       }
     ]

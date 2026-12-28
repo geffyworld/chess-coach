@@ -1,10 +1,13 @@
 import { Chess, type Square } from 'chess.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { judge, study } from '../src/coach.ts';
 import { DRILLS } from '../src/drills.ts';
 import { HABITS } from '../src/habits.ts';
 import { LESSONS } from '../src/lessons.ts';
+
+// Other work on the same machine can slow Stockfish down a lot.
+vi.setConfig({ testTimeout: 60_000 });
 
 const engine = nodeEngine();
 

@@ -1,7 +1,8 @@
 /* Won positions to play out: you are White, and only the finish is left to find. */
-import type { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import type { Line } from './engine.ts';
-import { playUci } from './board-facts.ts';
+import { playUci, toUci } from './board-facts.ts';
+import { reasonFor } from './reasons.ts';
 
 export type FinishGoal = 'mate' | 'promote' | 'win';
 
@@ -63,7 +64,122 @@ export function stalemates(chess: Chess, uci: string): boolean {
   return draw;
 }
 
+/** The squares their king could ever walk to if White stood still. */
+function roam(chess: Chess): number {
+  const board = new Chess(chess.fen());
+  const start = board.findPiece({ type: 'k', color: 'b' })[0];
+  board.remove(start); // a king can't hide behind itself on a line
+  const seen = new Set<string>([start]);
+  const queue: string[] = [start];
+  for (const from of queue)
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1]) {
+        const square = String.fromCharCode(from.charCodeAt(0) + dx) + (Number(from[1]) + dy);
+        if (!/^[a-h][1-8]$/.test(square) || seen.has(square) || board.attackers(square as Square, 'w').length) continue;
+        seen.add(square);
+        queue.push(square);
+      }
+  return seen.size;
+}
+
+const kings = (chess: Chess) => (['w', 'b'] as const).map(color => chess.findPiece({ type: 'k', color })[0]);
+const steps = (a: string, b: string) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(Number(a[1]) - Number(b[1])));
+
+/** How far a position is along the method: small room for their king, and your own king close. */
+const progress = (chess: Chess) => roam(chess) + steps(...(kings(chess) as [Square, Square])) * 1.5;
+
+/** What a move in a won ending does, read off the board. */
+function whatItDoes(fen: string, uci: string): string | null {
+  const chess = new Chess(fen);
+  const roomBefore = roam(chess);
+  const apart = steps(...(kings(chess) as [Square, Square]));
+  const move = playUci(chess, uci);
+  if (chess.isCheckmate()) return 'It is checkmate.';
+  const [mine, theirs] = kings(chess);
+  const room = roam(chess);
+  if (move.promotion) return 'The pawn becomes a queen.';
+  const pawn = chess.findPiece({ type: 'p', color: 'w' })[0];
+  if (move.piece === 'k') {
+    if (mine[0] === theirs[0] && Math.abs(Number(mine[1]) - Number(theirs[1])) === 2) return 'Your kings face each other, and their king has to give way.';
+    if (pawn && steps(mine, pawn[0] + '8') === 1 && steps(move.from, pawn[0] + '8') > 1) return `Your king guards ${pawn[0]}8, where the pawn will become a queen.`;
+    if (pawn && Number(mine[1]) > Number(pawn[1]) && Number(move.from[1]) <= Number(pawn[1]) && steps(mine, pawn) <= 2) return 'Your king goes in front and clears the way for the pawn.';
+    if (steps(mine, theirs) < apart) return 'Your king comes closer to help.';
+    return null;
+  }
+  if (move.piece === 'p') return chess.attackers(move.to, 'b').length && !chess.attackers(move.to, 'w').length ? null : 'The pawn takes a safe step towards the last row.';
+  const other = chess.findPiece({ type: 'r', color: 'w' }).find(s => s !== move.to);
+  if (chess.isCheck()) {
+    const rows = chess.moves({ verbose: true }).map(m => Number(m.to[1]));
+    if (rows.length && rows.every(r => r > Number(theirs[1]))) return 'Check. Their king has to step back towards the edge.';
+  }
+  if (other && move.piece === 'r' && steps(move.from, theirs) <= 1 && steps(move.to, theirs) > 1) return 'Their king was next to the rook. Now the rook is safely away.';
+  if (other && move.piece === 'r' && Math.abs(Number(move.to[1]) - Number(theirs[1])) === 1 && move.from[1] !== move.to[1]) return `The rook holds row ${move.to[1]}, so their king can't cross it.`;
+  if (room < roomBefore) return room === 1 ? 'Their king has no square to step to now, so look for the check.' : `It shrinks the box: their king has ${room} squares to walk on, down from ${roomBefore}.`;
+  return null;
+}
+
+/** Two rooks against a king: one holds a row, the other gives check on the next one. Null when the pieces don't fit the method. */
+function ladder(chess: Chess): string | null {
+  const theirs = kings(chess)[1];
+  const rooks = chess.findPiece({ type: 'r', color: 'w' });
+  if (rooks.length !== 2) return null;
+  const row = Number(theirs[1]);
+  // Drive the king away from the side where both rooks are.
+  const up = rooks.every(r => Number(r[1]) < row) ? 1 : rooks.every(r => Number(r[1]) > row) ? -1 : 0;
+  const wall = rooks.find(r => Math.abs(Number(r[1]) - row) === 1);
+  if (!up) return null;
+  const legal = chess.moves({ verbose: true }).filter(m => m.piece === 'r' && steps(m.to, theirs) > 1);
+  const far = (list: typeof legal) => list.sort((a, b) => steps(b.to[0] + '1', theirs[0] + '1') - steps(a.to[0] + '1', theirs[0] + '1'))[0];
+  const chased = rooks.find(r => steps(r, theirs) <= 1);
+  const free = rooks.find(r => r !== chased)!;
+  if (chased) {
+    const away = far(legal.filter(m => m.from === chased && m.to[1] === chased[1] && m.to[0] !== free[0]));
+    return away ? toUci(away) : null;
+  }
+  // The rook that is further back does the work: check if the row behind their king is held, otherwise hold it.
+  const back = wall ? rooks.find(r => r !== wall)! : [...rooks].sort((a, b) => (Number(a[1]) - Number(b[1])) * up)[0];
+  const goal = String(wall ? row : row - up);
+  const climb = legal.find(m => m.from === back && m.to[1] === goal);
+  if (climb) return toUci(climb);
+  const aside = far(legal.filter(m => m.from === back && m.to[1] === back[1] && m.to[0] !== rooks.find(r => r !== back)![0]));
+  return aside ? toUci(aside) : null;
+}
+
+/** King and pawn: the king goes first, and the pawn follows once it can't be stopped or the king can do no more. */
+function lead(fen: string, uci: string): number {
+  const chess = new Chess(fen);
+  playUci(chess, uci);
+  const pawn = chess.findPiece({ type: 'p', color: 'w' })[0];
+  if (!pawn) return 1000;
+  const [mine, theirs] = kings(chess);
+  const togo = 8 - Number(pawn[1]);
+  // It is their move: outside this square their king can't catch the pawn.
+  const runs = steps(theirs, pawn[0] + '8') > togo + 1 && !(mine[0] === pawn[0] && mine[1] > pawn[1]);
+  const facing = mine[0] === theirs[0] && Number(theirs[1]) - Number(mine[1]) === 2;
+  return (runs ? 100 : 0) - togo * (runs ? 5 : 1) + 2 * Math.min(6, Number(mine[1])) - 1.5 * Math.abs(mine.charCodeAt(0) - pawn.charCodeAt(0)) + (facing ? 2 : 0);
+}
+
+/** How many moves slower than the fastest win a move of the method may be. */
+const PATIENCE = 4;
+
 /** A move that follows the method being taught, chosen from Stockfish's near-fastest wins, and what it does. */
-export function teachingMove(_finish: Finish, _chess: Chess, lines: Line[]): { uci: string; reason: string | null } {
-  return { uci: lines[0].pv[0], reason: null };
+export function teachingMove(finish: Finish, chess: Chess, lines: Line[]): { uci: string; reason: string | null } {
+  const best = lines[0];
+  const fen = chess.fen();
+  let uci = best.pv[0];
+  const method = finish.id === 'two-rooks' && best.mate !== 1 ? ladder(chess) : null;
+  if (method) uci = method;
+  else if (finish.goal === 'promote') {
+    const won = lines.filter(l => l.mate !== null ? l.mate > 0 : l.cp >= 200 && l.cp >= best.cp / 2);
+    if (won.length) uci = won.reduce((a, b) => (lead(fen, b.pv[0]) > lead(fen, a.pv[0]) ? b : a)).pv[0];
+  } else if (finish.goal === 'mate' && best.mate !== null && best.mate > 2) {
+    const after = (line: Line) => {
+      const board = new Chess(fen);
+      playUci(board, line.pv[0]);
+      return progress(board) + line.mate!;
+    };
+    const near = lines.filter(l => l.mate !== null && l.mate > 0 && l.mate <= best.mate! + PATIENCE);
+    uci = near.reduce((a, b) => (after(b) < after(a) ? b : a)).pv[0];
+  }
+  return { uci, reason: finish.goal === 'win' ? (reasonFor(fen, uci, true)?.text ?? null) : whatItDoes(fen, uci) };
 }

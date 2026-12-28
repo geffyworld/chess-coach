@@ -1,6 +1,6 @@
 /* Why a move is good, in one short phrase read off the board. Says nothing when no simple fact explains it. */
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
-import {
+import { both,
   NAME, VALUE, atHome, between, captureGain, forkTargets, gainOf, hasMate, isEndgame, isFree, isPassed, kingRoom, other, material, passTurn, playUci, prizes
 } from './board-facts.ts';
 
@@ -168,11 +168,11 @@ export function reasonFor(fen: string, uci: string, winning = false, last?: Last
   if (position.isStalemate()) return null;
   if (move.promotion && !captureGain(position, move.to)) return say('promote', `turns your pawn into a ${NAME[move.promotion]}`);
   const back = takingBack(chess, move, last);
-  if (back && back.net !== null && back.net <= 0) return say('back', back.net === 0 ? 'takes back, and the trade is even' : 'takes back, so you lose less');
+  if (back && back.net !== null && back.net <= 0) return say('back', back.net === 0 ? 'takes back, so nothing is lost' : 'takes back, so you lose less');
   if (back) return say('back', back.net ? 'takes back, and you come out ahead' : 'takes back what they took');
   if (gain > 0) return say('win', isFree(chess, move) ? `wins the ${NAME[move.captured!]} for free` : `takes the ${NAME[move.captured!]}, and you come out ahead`);
   const targets = forkTargets(position, move.to);
-  if (targets.length) return say('fork', `attacks their ${NAME[targets[0]]} and ${NAME[targets[1]]} at the same time`);
+  if (targets.length) return say('fork', `attacks ${both(targets, 'their')} at the same time`);
   if (chess.isCheck()) {
     if (move.captured && move.piece !== 'k') return say('answer', 'takes the piece that gives check');
     return say('answer', move.piece === 'k' ? 'moves your king out of check' : 'blocks the check');
@@ -207,7 +207,7 @@ export function reasonFor(fen: string, uci: string, winning = false, last?: Last
   const protege = newGuard(chess, position, move);
   if (protege && !captureGain(position, move.to)) return say('guard', `guards your ${NAME[position.get(protege)!.type]} on ${protege}`);
   const row = Number(move.to[1]);
-  if (isPassed(position, move.to) && (isEndgame(chess) || (me === 'w' ? row >= 5 : row <= 4))) return say('run', 'takes your pawn closer to becoming a queen');
+  if (isPassed(position, move.to) && !captureGain(position, move.to) && (isEndgame(chess) || (me === 'w' ? row >= 5 : row <= 4))) return say('run', 'takes your pawn closer to becoming a queen');
   if (move.piece === 'k' && isEndgame(chess) && !chess.isCheck()) {
     if (middle(move.to) < middle(move.from)) return say('king', 'brings your king towards the middle');
     const pawns = chess.findPiece({ type: 'p', color: 'w' }).concat(chess.findPiece({ type: 'p', color: 'b' }));

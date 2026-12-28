@@ -6,6 +6,8 @@ import type { Note } from './store.ts';
 const MOST = 8;
 const USUAL = 5;
 const FEWEST = 3;
+/** A checkmate you could have given comes first: nothing else in the game was worth more. */
+const mateFirst = (a: Note, b: Note) => Number(!!b.advice.missedMate) - Number(!!a.advice.missedMate);
 /** Past the usual number, only a slip that cost this much winning chance is worth adding. */
 const BIG = 25;
 /** Habits that mean you spotted something, not only that you followed a routine. */
@@ -25,17 +27,17 @@ export function keyMoments(notes: Note[]): Note[] {
   // Trying one move twice is one moment: keep the costliest try, and drop the good move that followed it.
   const slips = new Map<number, Note>();
   for (const note of notes) {
-    if (!isSlip(note.advice.grade)) continue;
+    if (!isSlip(note.advice.grade) && !note.advice.missedMate) continue;
     const known = slips.get(note.ply);
-    if (!known || known.advice.loss < note.advice.loss) slips.set(note.ply, note);
+    if (!known || mateFirst(known, note) > 0 || (mateFirst(known, note) === 0 && known.advice.loss < note.advice.loss)) slips.set(note.ply, note);
   }
-  const worst = [...slips.values()].sort((a, b) => weight(b) - weight(a));
+  const worst = [...slips.values()].sort((a, b) => mateFirst(a, b) || weight(b) - weight(a));
   const separate = worst.filter(
-    (note, i) => !story(note) || !worst.slice(0, i).some(other => story(other) === story(note) && Math.abs(other.ply - note.ply) <= SAME_STORY)
+    (note, i) => note.advice.missedMate || !story(note) || !worst.slice(0, i).some(other => story(other) === story(note) && Math.abs(other.ply - note.ply) <= SAME_STORY)
   );
   const finds = notes.filter(n => isFind(n) && !slips.has(n.ply) && !n.undone);
   const room = finds.length ? USUAL - 1 : USUAL;
-  const picked = separate.filter((note, i) => i < room || weight(note) >= BIG).slice(0, finds.length ? MOST - 1 : MOST);
+  const picked = separate.filter((note, i) => i < room || note.advice.missedMate || weight(note) >= BIG).slice(0, finds.length ? MOST - 1 : MOST);
 
   // One good find is always worth seeing, and more of them fill up a short list.
   const variety = finds.filter((n, i) => finds.findIndex(other => other.advice.habit === n.advice.habit) === i);

@@ -34,6 +34,15 @@ describe('key moments', () => {
     expect(picked).toHaveLength(1);
     expect(picked[0].advice.loss).toBe(30);
   });
+  it('always includes a missed checkmate in one', () => {
+    const mate = (ply: number, grade: Grade, reply: string | null = null) => {
+      const n = note(ply, grade, 2, 'forcing');
+      Object.assign(n.advice, { missedMate: true, reply });
+      return n;
+    };
+    expect(keyMoments([...slips(Array(12).fill(40)), mate(40, 'weak'), mate(60, 'good')]).map(n => n.ply)).toEqual(expect.arrayContaining([40, 60]));
+    expect(keyMoments([mate(4, 'weak', 'f6h8'), mate(6, 'weak', 'f6h8')])).toHaveLength(2);
+  });
   it('tells the story of one forgotten piece once', () => {
     const on = (ply: number, loss: number, reply: string) => {
       const n = note(ply, 'bad', loss, 'guard');
