@@ -3,7 +3,7 @@ import { Chess, type Square } from 'chess.js';
 import type { Line } from './engine.ts';
 import { playUci, prizes, toUci } from './board-facts.ts';
 import { reasonFor } from './reasons.ts';
-import { rookWins } from './rook-table.ts';
+import { exactWins, pawnWins } from './endings.ts';
 
 export type FinishGoal = 'mate' | 'promote' | 'win';
 
@@ -217,7 +217,7 @@ const SLACK = 3;
 /** Their king got clearly more room from your move. `before` is the position you moved in, `after` the one it led to. Never true of a quickest win with king and rook. */
 export function letOut(before: Chess, after: Chess): boolean {
   if (after.isGameOver() || roam(after) <= roam(before) + SLACK) return false;
-  const wins = rookWins(before);
+  const wins = exactWins(before);
   const mate = wins?.find(w => placed(before, w.uci) === placed(after))?.mate;
   return !mate || mate > wins![0].mate;
 }
@@ -229,8 +229,14 @@ function placed(chess: Chess, uci?: string): string {
 
 /** A move that follows the method being taught, chosen from Stockfish's near-fastest wins, and what it does. */
 export function teachingMove(finish: Finish, chess: Chess, lines: Line[]): { uci: string; reason: string | null } {
-  const exact = finish.goal === 'mate' ? rookWins(chess) : null;
+  const exact = finish.goal === 'mate' ? exactWins(chess) : null;
   if (exact?.length) return shrink(chess, exact);
+  const pawn = finish.goal === 'promote' ? pawnWins(chess) : null;
+  if (pawn?.length) {
+    const soon = pawn.filter(m => m.queens === pawn[0].queens);
+    const { uci } = soon.reduce((a, b) => (lead(chess.fen(), b.uci) > lead(chess.fen(), a.uci) ? b : a));
+    return { uci, reason: whatItDoes(chess.fen(), uci) };
+  }
   // A slow device may not see far. Never teach a move that stalemates or leaves a piece to be taken.
   const sound = lines.filter(({ pv }) => {
     const board = new Chess(chess.fen());

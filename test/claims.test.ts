@@ -7,7 +7,7 @@ import { explain, hint, judge, preferQueen, study } from '../src/coach.ts';
 import type { Line } from '../src/engine.ts';
 import { DRILL_GROUPS, PUZZLE_KINDS, firstCheckup, puzzle, puzzleCount, round } from '../src/drills.ts';
 import { FINISHES, finishState, letOut, stepOf, teachingMove } from '../src/finish.ts';
-import { rookWins } from '../src/rook-table.ts';
+import { exactWins, pawnWins } from '../src/endings.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { LEVELS, opponentMove, pickMove } from '../src/opponent.ts';
 import { playUci } from '../src/board-facts.ts';
@@ -36,7 +36,7 @@ describe('verdicts', () => {
   it('names the bishop that hangs, and never calls it an even trade', async () => {
     const advice = await told('r4rk1/pppb1ppp/8/3pP3/1b1QPP1q/2N5/PPP1N1BP/R1B2RK1 b - - 0 16', 'd5e4');
     // The best alternative loses material too, but queen takes b4 still wins the bishop.
-    expect(advice.why).toContain('your bishop');
+    expect(advice.why).toMatch(/your bishop/i);
     expect(advice.why).not.toMatch(/even|strong/i);
   });
   it('sees that a pawn move allows checkmate, even in a lost game', async () => {
@@ -279,7 +279,7 @@ describe('king and rook, solved', () => {
         if (chess.isGameOver()) break;
         const lasts = (san: string) => {
           chess.move(san);
-          const mate = rookWins(chess)?.[0]?.mate ?? 99;
+          const mate = exactWins(chess)?.[0]?.mate ?? 99;
           chess.undo();
           return mate;
         };
@@ -289,10 +289,16 @@ describe('king and rook, solved', () => {
     }
     expect(reasons / moves).toBeGreaterThanOrEqual(0.8);
   });
+  it('solves king and pawn exactly', () => {
+    const wins = (fen: string) => pawnWins(new Chess(fen))!.map(w => w.uci);
+    expect(wins('4k3/8/4K3/4P3/8/8/8/8 w - - 0 1').sort()).toEqual(['e6d6', 'e6f6']);
+    expect(wins('8/8/8/8/k7/8/K6P/8 w - - 0 1')).toContain('h2h4');
+    expect(wins('4k3/4P3/3K4/8/8/8/8/8 w - - 0 1')).toEqual([]);
+  });
   it('knows the longest win is 16 moves, and agrees with Stockfish', async () => {
     for (let i = 0; i < 6; i++) {
       const chess = start();
-      const wins = rookWins(chess);
+      const wins = exactWins(chess);
       if (!wins?.length) continue;
       expect(wins[0].mate).toBeLessThanOrEqual(16);
       if (wins[0].mate > 7) continue;

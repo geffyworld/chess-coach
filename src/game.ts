@@ -196,7 +196,7 @@ export class Game {
       key,
       free: free.length,
       given: free.filter(gaveAway).length,
-      dropped: new Set(notes.filter(n => isSlip(n.advice.grade) && n.advice.given >= 2).map(n => n.ply)).size,
+      dropped: new Set(notes.filter(n => n.advice.given >= 2).map(n => n.ply)).size,
       extra: result === 'win' && won >= 0 ? kept.length - 1 - won : 0,
       slips
     };

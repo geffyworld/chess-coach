@@ -236,7 +236,7 @@ export function worthLearning(notes: Note[], most = 2): Note[] {
 }
 
 /** Did this move give a piece away or allow checkmate, when there was something better? */
-export const gaveAway = ({ advice }: Note): boolean => isSlip(advice.grade) && (advice.given >= 2 || (advice.before > 0 && advice.after === 0));
+export const gaveAway = ({ advice }: Note): boolean => advice.given >= 2 || (isSlip(advice.grade) && advice.before > 0 && advice.after === 0);
 
 /** How often you gave a piece away for every 30 moves, or null if too few moves were your own. Help hides mistakes, so guided games don't count. */
 export const givenRate = (g: FinishedGame): number | null => (g.mode !== 'guide' && (g.free ?? 0) >= FREE ? ((g.given ?? 0) / g.free!) * USUAL_GAME : null);
