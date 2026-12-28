@@ -174,7 +174,12 @@ export const checkup = (form: number): Puzzle[] =>
   [0, 1].flatMap(i => KINDS.map(kind => puzzle(kind, (form % CHECKUPS) * EACH + i)));
 
 /** The first check-up: one easy question of each kind, all from White's side. */
-export const firstCheckup = (): Puzzle[] => KINDS.map(kind => puzzle(kind, 0));
+export const firstCheckup = (): Puzzle[] =>
+  KINDS.map(kind => {
+    // The third check-up is weeks away, so its positions may be used here too. The second one stays unseen.
+    const from = [0, 1, 4, 5].sort((a, b) => difficulty(ROWS[kind][a]) - difficulty(ROWS[kind][b]));
+    return puzzle(kind, from.find(i => ROWS[kind][i][0].includes(' w ')) ?? from[0]);
+  });
 
 const NAMED: Partial<Record<PuzzleKind, string>> = { free: 'This was a piece you could win.', fork: 'This was a fork.', mate: 'This was checkmate in one.' };
 

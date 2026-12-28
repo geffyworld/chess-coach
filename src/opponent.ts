@@ -1,6 +1,6 @@
 /* An opponent that a new player can beat. Stockfish ranks its moves, then it picks one the way a person of that level might. */
 import { Chess, type Move } from 'chess.js';
-import { gainOf, toUci } from './board-facts.ts';
+import { gainOf, other, toUci } from './board-facts.ts';
 import type { Engine, Line } from './engine.ts';
 
 export interface Level {
@@ -24,10 +24,10 @@ export interface Level {
 
 export const LEVELS: Level[] = [
   { id: 'pip', name: 'First games', who: 'Pip', about: 'Often leaves pieces loose.', depth: 4, mate: 0.25, see: 0.35, careful: 0, slip: 700, worst: 950 },
-  { id: 'nell', name: 'Learner', who: 'Nell', about: 'Takes what you leave loose, and slips every few moves.', depth: 6, mate: 0.5, see: 0.7, careful: 0.25, slip: 380, worst: 800 },
-  { id: 'maya', name: 'Steady', who: 'Maya', about: 'Sees most of what you leave loose.', depth: 7, mate: 0.75, see: 0.82, careful: 0.55, slip: 240, worst: 600 },
-  { id: 'omar', name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 8, mate: 0.95, see: 0.92, careful: 0.82, slip: 150, worst: 400 },
-  { id: 'vera', name: 'Club night', who: 'Vera', about: 'Rarely gives anything away.', depth: 10, mate: 1, see: 1, careful: 0.93, slip: 100, worst: 250 }
+  { id: 'nell', name: 'Learner', who: 'Nell', about: 'Takes about half of what you leave loose.', depth: 5, mate: 0.4, see: 0.5, careful: 0.08, slip: 560, worst: 900 },
+  { id: 'maya', name: 'Steady', who: 'Maya', about: 'Sees most of what you leave loose.', depth: 6, mate: 0.6, see: 0.68, careful: 0.3, slip: 400, worst: 780 },
+  { id: 'omar', name: 'Improver', who: 'Omar', about: 'Gives you a few real chances each game.', depth: 7, mate: 0.85, see: 0.85, careful: 0.58, slip: 250, worst: 600 },
+  { id: 'vera', name: 'Club night', who: 'Vera', about: 'Rarely gives anything away.', depth: 9, mate: 1, see: 0.97, careful: 0.83, slip: 150, worst: 400 }
 ];
 
 export const LEVEL_IDS = LEVELS.map(l => l.id);
@@ -54,6 +54,9 @@ function natural(chess: Chess, move: Move, last?: string): number {
   }
   const queens = chess.board().flat().some(p => p?.type === 'q');
   if (move.piece === 'k' && !castle && queens && !chess.isCheck()) weight *= 0.08;
+  // Going home without being chased is what a computer does, not a person.
+  const home = move.color === 'w' ? '1' : '8';
+  if ('nbrq'.includes(move.piece) && !move.captured && move.to[1] === home && move.from[1] !== home && !chess.attackers(move.from, other(move.color)).length) weight *= 0.15;
   if (move.captured) weight *= 2.5;
   if (move.san.endsWith('+')) weight *= 1.5;
   if (last && move.from === last.slice(2, 4) && move.to === last.slice(0, 2)) weight *= 0.1;
@@ -73,8 +76,9 @@ export function pickMove(fen: string, lines: Line[], level: Level, { last, rando
 
   const mate = lines.find(l => l.mate === 1);
   if (mate && random() < level.mate) return mate.pv[0];
-  const missed = lines.filter(l => l.mate !== 1);
-  const pool = missed.length ? missed : lines;
+  const sensible = lines.filter(l => !/[nbr]$/.test(l.pv[0])); // nobody wants less than a queen
+  const missed = sensible.filter(l => l.mate !== 1);
+  const pool = missed.length ? missed : sensible;
   const top = value(pool[0]);
 
   const free = pool.find(l => moveOf(l).captured && top - value(l) < 150 && gainOf(chess, moveOf(l)) >= 2);

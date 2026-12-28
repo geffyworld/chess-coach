@@ -6,7 +6,9 @@ import {
   kingRoom, lineGain, material, moveFrom, other, passTurn, playUci, prizes, say, toUci
 } from './board-facts.ts';
 import type { HabitId } from './habits.ts';
-import { reasonFor, saved, takesCentre, type ReasonKind } from './reasons.ts';
+import { reasonFor, saved, takesCentre, takingBack, theirReason, type LastMove, type ReasonKind } from './reasons.ts';
+
+export type { LastMove } from './reasons.ts';
 
 /** The routine, for when no single habit stands out. */
 export const ROUTINE = 'Threat? Forcing? Safe?';
@@ -14,12 +16,6 @@ export const ROUTINE = 'Threat? Forcing? Safe?';
 export type Grade = 'best' | 'good' | 'weak' | 'bad';
 export const GRADE_NAME: Record<Grade, string> = { best: 'Best move', good: 'Good', weak: 'Could be better', bad: 'Mistake' };
 export const isSlip = (grade: Grade) => grade === 'weak' || grade === 'bad';
-
-/** The move before this one, so that the coach can tell taking back from taking something free. */
-export interface LastMove {
-  uci: string;
-  captured: boolean;
-}
 
 export interface Advice {
   grade: Grade;
@@ -37,8 +33,10 @@ export interface Advice {
   reply: string | null;
   /** Why the better move is good, read off the board. Null when nothing simple explains it. */
   reason: string | null;
-  /** A win you skipped while still doing fine: "Fine, but you could have ..." */
+  /** Set when you skipped a win while still doing fine. `why` already says it. */
   fine?: string;
+  /** You had checkmate in one and played something else. */
+  missedMate?: true;
   /** Material this move loses, in pawns. 0 if none. */
   given: number;
   /** The coach should stop the game and offer the move back. */
@@ -69,6 +67,10 @@ const DEPTH = 13;
 const LIMIT = 1800;
 /** Moves this close to the best one are treated as equally strong. */
 const SAME = 2.5;
+/** When no habit fits the best move, one this close that can be explained teaches more. */
+const NEAR = 5;
+/** A loss of this many hundredths of a pawn is real, however lopsided the game is. */
+const REAL = 100;
 /** How long the opening habits apply, in moves. */
 const OPENING = 12;
 
@@ -108,7 +110,7 @@ function finishing(chess: Chess, best: Line): boolean {
 }
 
 /** Of the moves that are about equally strong, the one that shows a habit most clearly. */
-export function teachable(fen: string, lines: Line[]): { line: Line; habit: HabitId | null } {
+export function teachable(fen: string, lines: Line[], last?: LastMove): { line: Line; habit: HabitId | null } {
   const chess = new Chess(fen);
   const me = chess.turn();
   const top = winChance(lines[0]);
@@ -120,6 +122,8 @@ export function teachable(fen: string, lines: Line[]): { line: Line; habit: Habi
   const mate = find(isMate);
   if (mate) return { line: mate, habit: 'forcing' };
   if (lines[0].mate !== null && lines[0].mate > 0) return { line: lines[0], habit: 'finish' };
+  const back = find(m => takingBack(chess, m, last) !== null);
+  if (back) return { line: back, habit: 'count' };
   const capture = find(m => !!m.captured && gainOf(chess, m) > 0);
   if (capture) return { line: capture, habit: 'forcing' };
   const fork = find((m, l) => forks(fen, m).length > 0 && lineGain(fen, l.pv, me) >= 2);
@@ -156,7 +160,8 @@ export function teachable(fen: string, lines: Line[]): { line: Line; habit: Habi
     const run = find(m => m.piece === 'k' || m.piece === 'p');
     if (run) return { line: run, habit: 'endgame' };
   }
-  return { line: lines[0], habit: null };
+  const near = lines.find(l => lines[0].mate === null && l.mate === null && top - winChance(l) <= NEAR && lines[0].cp - l.cp <= 60 && reasonFor(fen, l.pv[0], false, last));
+  return { line: near ?? lines[0], habit: null };
 }
 
 /** The question to ask here, and the squares it is about. Only ever says what is true of the suggested move. */
@@ -165,8 +170,10 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
   if (chess.isCheck()) return { title: 'You are in check', squares: [] };
   if (threatened && habit !== 'forcing' && habit !== 'finish') return { title: 'Your ' + NAME[chess.get(threatened)!.type] + ' is in danger', squares: [threatened] };
   switch (habit) {
+    case 'count':
+      return { title: 'They took. Can you take back?', squares: [move.to] };
     case 'develop':
-      if (move.piece === 'p') return { title: 'Can a pawn take the centre?', squares: [] };
+      if (move.piece === 'p') return { title: 'Can a pawn step into the middle?', squares: ['d4', 'e4', 'd5', 'e5'] };
       return { title: 'Bring out a knight or bishop', squares: atHome(chess, chess.turn()) };
     case 'king':
       return { title: 'Is your king safe yet?', squares: [] };
@@ -179,22 +186,69 @@ function question(fen: string, move: Move, habit: HabitId | null, threatened: Sq
     case 'endgame':
       return { title: move.piece === 'k' ? 'Can your king step up?' : 'Can a pawn move up?', squares: [] };
     case 'finish':
-      return { title: 'Box in their king', squares: [] };
+      return { title: 'rq'.includes(move.piece) && reasonFor(fen, toUci(move), true)?.kind === 'box' ? 'Which row can you take away from their king?' : 'Where can their king still go?', squares: [] };
     case 'forcing':
       return { title: 'Any check, capture or threat?', squares: [] };
   }
   if (forks(fen, move).length) return { title: 'Can one move attack two things?', squares: [] };
   if (move.captured || isCheck(move) || reasonFor(fen, toUci(move))?.kind === 'attack') return { title: 'Any check, capture or threat?', squares: [] };
+  switch (reasonFor(fen, toUci(move))?.kind) {
+    case 'save':
+      return { title: 'What can they take?', squares: [] };
+    case 'run':
+      return { title: 'Can a pawn move up?', squares: [] };
+    case 'air':
+      return { title: 'Can your king get out?', squares: [] };
+    case 'open':
+      return { title: 'Can you open a line?', squares: [] };
+    case 'push':
+      return { title: 'Can a pawn move up?', squares: [] };
+    case 'offer':
+      return { title: 'Is there a good swap?', squares: [] };
+    case 'keep':
+      return { title: 'Where do their pieces want to go?', squares: [] };
+    case 'guard':
+      return { title: 'Which of your pieces needs a guard?', squares: [] };
+  }
   if ('nbrq'.includes(move.piece)) return { title: `Can your ${NAME[move.piece]} do more?`, squares: [move.from] };
-  return { title: ROUTINE, squares: [] };
+  return { title: move.piece === 'p' ? 'Can a pawn move up?' : 'Could your king stand better?', squares: [] };
+}
+
+/** Where to look, without giving the move away. Says something the title doesn't. */
+function clue(fen: string, best: Move, habit: HabitId | null, threat: Move | null, last?: LastMove): Pick<Hint, 'clue' | 'clueSquares'> {
+  const chess = new Chess(fen);
+  const me = chess.turn();
+  const at = (clue: string, ...clueSquares: Square[]) => ({ clue, clueSquares });
+  const mover = `your ${NAME[best.piece]} on ${best.from}`;
+  const king = chess.findPiece({ type: 'k', color: other(me) })[0];
+  const reason = reasonFor(fen, toUci(best), true, last);
+  if (isMate(best)) return at('You can give checkmate now. Which check leaves their king nowhere to go?', king);
+  if (chess.isCheck()) return best.piece === 'k' ? at('Your king has to step away. Which square is safe?', best.from) : best.captured ? at('You can take the piece that gives check.', best.to) : at('You can block this check.', chess.findPiece({ type: 'k', color: me })[0]);
+  if (reason?.kind === 'back') return at(`Which of your pieces can reach ${best.to}?`, best.to);
+  if (best.captured && gainOf(chess, best) > 0) return at(`Look at their ${NAME[best.captured]} on ${best.to}. ${isFree(chess, best) ? 'Does anything guard it?' : 'Is it worth more than what you would lose?'}`, best.to);
+  if (reason?.kind === 'fork') return at(`Look at ${mover}. It can attack two things at once.`, best.from);
+  if (threat && isMate(threat) && reason?.kind === 'stop') return at(`They want to reach ${threat.to}. How can you stop that?`, threat.to);
+  if (reason?.kind === 'save') {
+    const rescue = saved(fen, best)!;
+    if (rescue.from === best.from) return at('This one should run. Where is it safe?', rescue.from);
+    if (best.captured) return at('Can you take the attacker?', best.to);
+    return at(reason.text.startsWith('blocks') ? 'You can put something in the way.' : 'You can keep it where it is and give it a guard.', rescue.from);
+  }
+  if (isCastle(best)) return at('Your king and rook can move together.', best.from);
+  if (habit === 'develop') return at(best.piece === 'p' ? `Look at your pawn on ${best.from}.` : `Your ${NAME[best.piece]} on ${best.from} hasn't moved yet.`, best.from);
+  if (reason?.kind === 'swap') return at(`Look at their ${NAME[best.captured!]} on ${best.to}. An even swap is there.`, best.to);
+  if (reason?.kind === 'box') return at(`Look at ${mover}. It can take squares away from their king.`, best.from, king);
+  if (reason?.kind === 'attack') return at(`Look at ${mover}. It can attack something.`, best.from);
+  if (best.piece === 'p') return at(`Look at your pawn on ${best.from}. What changes if it moves up?`, best.from);
+  return at(best.piece === 'k' ? 'Your king has a useful step.' : `Look at ${mover}. Where would it do more?`, best.from);
 }
 
 /** Help before a move: what they threaten, and which habit points to a strong move. */
-export async function hint(engine: Engine, fen: string, lines: Line[], _last?: LastMove): Promise<Hint> {
-  const { line, habit } = teachable(fen, lines);
+export async function hint(engine: Engine, fen: string, lines: Line[], last?: LastMove): Promise<Hint> {
+  const { line, habit } = teachable(fen, lines, last);
   const best = moveFrom(fen, line.pv[0]);
   const chess = new Chess(fen);
-  const reason = reasonFor(fen, line.pv[0], finishing(chess, lines[0]));
+  const reason = reasonFor(fen, line.pv[0], finishing(chess, lines[0]), last);
   const result: Hint = {
     habit,
     ...question(fen, best, habit, null),
@@ -203,8 +257,7 @@ export async function hint(engine: Engine, fen: string, lines: Line[], _last?: L
     move: line.pv[0],
     moveText: cap(say(best)),
     reason: reason && `It ${reason.text}.`,
-    clue: null,
-    clueSquares: []
+    ...clue(fen, best, habit, null, last)
   };
   const flipped = passTurn(fen);
   if (!flipped || new Chess(flipped).isGameOver()) return result;
@@ -221,29 +274,36 @@ export async function hint(engine: Engine, fen: string, lines: Line[], _last?: L
     result.threat = `Their ${NAME[move.piece]} can take your ${NAME[move.captured]} on ${move.to}.`;
     Object.assign(result, question(fen, best, habit, move.to));
   }
-  if (result.threat) result.threatMove = plan.pv[0];
+  if (result.threat) {
+    result.threatMove = plan.pv[0];
+    Object.assign(result, clue(fen, best, habit, move, last));
+  }
   return result;
 }
 
 /** Judges a move that has been played from `fen`. `lines` is the study of `fen`. */
-export async function judge(engine: Engine, fen: string, lines: Line[], uci: string, _last?: LastMove): Promise<Advice> {
+export async function judge(engine: Engine, fen: string, lines: Line[], uci: string, last?: LastMove): Promise<Advice> {
   let mine = lines.find(l => l.pv[0] === uci);
   if (!mine) [mine] = await engine.search(fen, { depth: DEPTH, only: [uci], movetime: LIMIT });
-  return explain(fen, lines, mine);
+  return explain(fen, lines, mine, last);
 }
 
-export function explain(fen: string, lines: Line[], mine: Line): Advice {
-  const advice = verdict(fen, lines, mine);
+export function explain(fen: string, lines: Line[], mine: Line, last?: LastMove): Advice {
+  const advice = verdict(fen, lines, mine, last);
   const slip = isSlip(advice.grade);
   if (advice.betterMove) {
-    const better = reasonFor(fen, advice.betterMove, finishing(new Chess(fen), lines[0]));
+    const better = reasonFor(fen, advice.betterMove, finishing(new Chess(fen), lines[0]), last);
     advice.reason = better ? `It ${better.text}.` : null;
     if (!better && slip && advice.given >= 2 && !prizes(after(fen, advice.betterMove)).length) advice.reason = 'It leaves nothing for them to take.';
   }
   advice.chance = tested(fen, lines, mine, advice);
   // Stopping the game is for lessons: a rule to learn, or something lost. A small slow move only gets a word in passing.
   const slow = advice.grade === 'weak' && advice.given === 0 && !!advice.habit && SLOW.includes(advice.habit);
-  advice.pause = slip && !slow && (advice.habit !== null || advice.given >= 2);
+  // While the game stays won, only a lost rook or queen is worth stopping for.
+  const minor = advice.given > 0 && ((advice.loss <= 6 && advice.given < VALUE.r) || (advice.given === 1 && advice.grade === 'weak'));
+  // A threat you could have made is a tip, not a loss.
+  const idle = advice.grade === 'weak' && advice.given === 0 && advice.habit === 'forcing' && !advice.missedMate && !moveFrom(fen, advice.betterMove!).captured;
+  advice.pause = slip && !slow && !minor && !idle && (advice.habit !== null || advice.given >= 2);
   return advice;
 }
 
@@ -278,7 +338,7 @@ function tested(fen: string, lines: Line[], mine: Line, advice: Advice): Advice[
     const m = moveFrom(fen, l.pv[0]);
     return top - winChance(l) <= SAME && (isMate(m) || (!!m.captured && gainOf(chess, m) >= 2));
   });
-  if (prize) chance.forcing = !slip;
+  if (prize || advice.fine) chance.forcing = !slip && !advice.fine;
   if (move.captured && chess.attackers(move.to, other(move.color)).length) chance.count = gainOf(chess, move) >= 0;
   const { habit } = teachable(fen, lines);
   if (habit === 'develop' || habit === 'king' || habit === 'fork' || habit === 'trade' || habit === 'endgame' || habit === 'finish') {
@@ -292,12 +352,25 @@ function tested(fen: string, lines: Line[], mine: Line, advice: Advice): Advice[
   return chance;
 }
 
-function verdict(fen: string, lines: Line[], mine: Line): Advice {
+/** The most valuable piece you lose along a line, up to the first pause in the captures. */
+function victim(fen: string, pv: string[]): { by: Move; piece: PieceSymbol } | null {
+  const chess = new Chess(fen);
+  const me = chess.turn();
+  let worst: { by: Move; piece: PieceSymbol } | null = null;
+  for (let i = 0; i < pv.length; i++) {
+    const move = playUci(chess, pv[i]);
+    if (move.color !== me && move.captured && (!worst || VALUE[move.captured] > VALUE[worst.piece])) worst = { by: move, piece: move.captured };
+    if (i >= 1 && (!pv[i + 1] || (!moveFrom(chess.fen(), pv[i + 1]).captured && !chess.isCheck()))) break;
+  }
+  return worst;
+}
+
+function verdict(fen: string, lines: Line[], mine: Line, last?: LastMove): Advice {
   const chess = new Chess(fen);
   const me = chess.turn();
   const best = lines[0];
   const move = moveFrom(fen, mine.pv[0]);
-  const pick = teachable(fen, lines);
+  const pick = teachable(fen, lines, last);
   const betterMove = moveFrom(fen, pick.line.pv[0]);
   const loss = Math.max(0, winChance(best) - winChance(mine));
 
@@ -323,7 +396,7 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
     betterMove: line.pv[0]
   });
 
-  if (isMate(move)) return { ...tell('forcing', 'Checkmate! You found the most forcing move of all.'), better: null, betterMove: null };
+  if (isMate(move)) return { ...tell('forcing', 'Checkmate! Nothing beats that.'), better: null, betterMove: null };
 
   const position = after(fen, mine.pv[0]);
   if (position.isStalemate() && isSlip(advice.grade))
@@ -332,15 +405,32 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
   const replyGain = reply?.captured ? gainOf(position, reply) : 0;
   const ahead = material(chess, me) >= 3;
 
-  // When one side is far ahead, losing a piece barely moves the winning chances. It is still worth a warning.
-  if (!isSlip(advice.grade) && best.cp - mine.cp >= 250 && replyGain >= 2 && advice.given >= 2) advice.grade = 'weak';
+  if (mine.mate !== null && mine.mate > 0) advice.given = 0;
+  // When one side is far ahead, losing a piece barely moves the winning chances. It is still a mistake.
+  const costly = advice.given >= 2 && best.cp - mine.cp >= REAL;
+  if (costly) advice.grade = advice.given >= 3 ? 'bad' : advice.grade === 'bad' ? 'bad' : 'weak';
+  // Nothing better was there, so nothing was given away.
+  const doomed = advice.given >= 2 && !costly && !isSlip(advice.grade) ? victim(fen, mine.pv) : null;
+  if (doomed) advice.given = 0;
   // The coach tells you to swap when you are ahead, so an even swap is never a slip while you keep winning.
-  if (isSlip(advice.grade) && ahead && isSwap(chess, move) && advice.after >= 80) advice.grade = 'good';
+  if (isSlip(advice.grade) && !costly && ahead && isSwap(chess, move) && advice.after >= 80) advice.grade = 'good';
   if (best.mate === 1) {
-    if (advice.grade === 'best') advice.grade = 'good';
+    advice.missedMate = true;
+    if (!isSlip(advice.grade)) advice.grade = mine.mate !== null && mine.mate > 0 ? 'good' : 'weak';
     return instead(best, 'forcing', `You had checkmate in one move: ${quietName(moveFrom(fen, best.pv[0]))}. Look at every check first.`);
   }
-  if (!isSlip(advice.grade)) return praise(fen, chess, move, tell, advice, finishing(chess, best));
+  if (reply && isMate(reply) && !isSlip(advice.grade) && best.mate !== null && best.mate < -1) advice.grade = 'weak';
+  if (!isSlip(advice.grade)) {
+    const skipped = missed(fen, chess, best, mine);
+    if (skipped) {
+      if (advice.grade === 'best') advice.grade = 'good';
+      return { ...instead(best, skipped.habit, skipped.text), fine: skipped.text };
+    }
+    if (doomed) return { ...praised(advice), habit: null, why: `Their ${NAME[doomed.by.piece]} can take your ${NAME[doomed.piece]}, but Stockfish finds nothing clearly better.` };
+    return praise(fen, chess, move, tell, advice, finishing(chess, best), last);
+  }
+  // Said after any loss that doesn't change who is winning.
+  const still = costly && advice.loss <= 6 && advice.after >= 80 ? ' You are still winning, but every piece counts.' : '';
 
   // What the move allows.
   if (reply && isMate(reply)) {
@@ -354,30 +444,34 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
   if (reply && move.captured && reply.to === move.to && gainOf(chess, move) < 0)
     return tell(
       'count',
-      `You took a ${NAME[move.captured]} worth ${VALUE[move.captured]}, but their ${NAME[reply.piece]} can take your ${NAME[move.piece]} worth ${VALUE[move.piece]}.`,
+      `You took a ${NAME[move.captured]} worth ${VALUE[move.captured]}, but their ${NAME[reply.piece]} can take your ${NAME[move.piece]} worth ${VALUE[move.piece]}.${still}`,
       mine.pv[1]
     );
   if (reply?.captured && replyGain >= 1 && lineGain(fen, mine.pv, me) < 0) {
-    if (reply.captured !== 'p' && between(reply.from, reply.to).includes(move.from))
+    if (reply.captured !== 'p' && reply.to !== move.to && between(reply.from, reply.to).includes(move.from))
       return tell('pin', `Their ${NAME[reply.piece]} can take your ${NAME[reply.captured]}. Your ${NAME[move.piece]} was the only thing in its way.`, mine.pv[1]);
-    return tell('guard', loosePiece(fen, position, move, reply, replyGain), mine.pv[1]);
+    return tell('guard', loosePiece(fen, position, move, reply, replyGain) + still, mine.pv[1]);
   }
 
   // What the move missed.
   if (best.mate !== null && best.mate > 0 && best.mate <= 4)
     return instead(best, 'forcing', `You had a forced checkmate in ${best.mate} moves, starting with ${say(moveFrom(fen, best.pv[0]))}.`);
-  if (betterMove.captured && gainOf(chess, betterMove) > 0) {
+  const mineGain = lineGain(fen, mine.pv, me);
+  const lost = mineGain <= -2 ? victim(fen, mine.pv) : null;
+  const back = takingBack(chess, betterMove, last);
+  if (back && !lost) return tell('count', `They took on ${betterMove.to}, and you could have taken back.`);
+  if (betterMove.captured && gainOf(chess, betterMove) > 0 && !lost) {
+    if (move.captured && move.to === betterMove.to) return tell('count', `Right capture, wrong piece. Take with the ${NAME[betterMove.piece]} instead.`);
     const free = isFree(chess, betterMove);
     if (free && guardIsPinned(fen, betterMove))
       return tell('pin', `You could have taken the ${NAME[betterMove.captured]} on ${betterMove.to}. Its guard is pinned to the king, so nothing can take back.`);
     return tell('forcing', `You could have taken the ${NAME[betterMove.captured]} on ${betterMove.to}${free ? ' for free' : ' and come out ahead'}.`);
   }
-  const mineGain = lineGain(fen, mine.pv, me);
   if (reply && mineGain <= -2) {
     const targets = forkTargets(after(position.fen(), mine.pv[1]), reply.to);
     return targets.length
       ? tell('fork', `This allows ${say(reply)}. It attacks ${both(targets, 'your')} at the same time.`, mine.pv[1])
-      : tell('threat', `Their strongest answer is ${say(reply)}. In Stockfish's line, you end up losing material.`, mine.pv[1]);
+      : tell('threat', `Their best answer is ${say(reply)}${lost ? `, and you go on to lose your ${NAME[lost.piece]}` : ', and you go on to lose material'}.${still}`, mine.pv[1]);
   }
   const bestGain = lineGain(fen, pick.line.pv, me);
   if (bestGain >= 2 && bestGain > mineGain) {
@@ -386,7 +480,7 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
     if (betterMove.captured || isCheck(betterMove))
       return tell('forcing', `You had a strong ${betterMove.captured ? 'capture' : 'check'}: ${quietName(betterMove)}. In Stockfish's line, it wins material.`);
   }
-  const good = reasonFor(fen, pick.line.pv[0], finishing(chess, best));
+  const good = reasonFor(fen, pick.line.pv[0], finishing(chess, best), last);
   if (good?.kind === 'save') {
     const danger = saved(fen, betterMove)!.from;
     if (captureGain(position, danger) > 0) return tell('guard', `Your ${NAME[chess.get(danger)!.type]} on ${danger} was in danger, and it still is.`);
@@ -394,6 +488,7 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
   if (chess.moveNumber() <= OPENING) {
     const home = atHome(chess, me);
     if (isCastle(betterMove)) return tell('king', 'This was a good time to castle. Your king is still in the middle.');
+    if (isCastle(move)) return tell(pick.habit, `Castling can wait. First: ${quietName(betterMove)}.`);
     if (move.piece === 'k' && !chess.isCheck() && Object.values(chess.getCastlingRights(me)).some(Boolean))
       return tell('king', "Once the king has moved, you can't castle any more.");
     if (move.piece === 'n' && betterMove.from === move.from && /[ah]/.test(move.to[0]) && !/[ah]/.test(betterMove.to[0]))
@@ -405,7 +500,7 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
       const count = ['none', 'one', 'two', 'three', 'all'][asleep];
       return tell('develop', `After this move, ${count} of your four knights and bishops ${asleep === 1 ? 'is' : 'are'} still on ${asleep === 1 ? 'its' : 'their'} starting ${asleep === 1 ? 'square' : 'squares'}.`);
     }
-    if (takesCentre(chess, betterMove) && !takesCentre(chess, move)) return tell('develop', `The centre was yours to take with ${quietName(betterMove)}.`);
+    if (takesCentre(chess, betterMove) && !takesCentre(chess, move)) return tell('develop', `${cap(quietName(betterMove))} puts a pawn in the middle, where it controls the most.`);
   }
   if (ahead && isSwap(chess, betterMove)) return tell('trade', `You are ahead, so an even swap was good for you: ${quietName(betterMove)}.`);
   if (good?.kind === 'attack' || good?.kind === 'fork') return tell('forcing', `You had a threat to make with ${quietName(betterMove)}.`);
@@ -414,8 +509,26 @@ function verdict(fen: string, lines: Line[], mine: Line): Advice {
     return tell('endgame', 'Few pieces are left, so your king is safe to come out and help.');
   if (isEndgame(chess) && betterMove.piece === 'p' && move.piece !== 'p')
     return tell('endgame', 'Few pieces are left, so this was the moment to push a pawn.');
+  const answer = reply && reasonFor(position.fen(), toUci(reply), false, { uci: toUci(move), captured: move.captured });
+  if (reply && answer) return tell(null, `Their best answer is ${quietName(reply)}, which ${theirReason(answer)}.`, mine.pv[1]);
   return tell(null, `${reply ? `Their best answer is ${say(reply)}. ` : ''}${good ? 'There was a stronger move.' : 'I have no simple rule for this one.'}`, mine.pv[1] ?? null);
 }
+
+/** Something worth taking that you walked past, though the game stays about as good as it was. */
+function missed(fen: string, chess: Chess, best: Line, mine: Line): { habit: HabitId; text: string } | null {
+  if (best.pv[0].slice(0, 4) === mine.pv[0].slice(0, 4) || (mine.mate !== null && mine.mate > 0) || best.cp - mine.cp < 150) return null;
+  const me = chess.turn();
+  const gain = lineGain(fen, best.pv, me);
+  if (gain < 2 || gain - lineGain(fen, mine.pv, me) < 2) return null;
+  const move = moveFrom(fen, best.pv[0]);
+  const targets = forks(fen, move);
+  if (move.captured && gainOf(chess, move) >= 2) return { habit: 'forcing', text: `Fine, but you could have taken the ${NAME[move.captured]} on ${move.to}.` };
+  if (targets.length) return { habit: 'fork', text: `Fine, but ${quietName(move)} attacks ${both(targets, 'their')} at the same time.` };
+  return null;
+}
+
+/** A best move needs no better one beside it. */
+const praised = (advice: Advice): Advice => (advice.grade === 'best' ? { ...advice, better: null, betterMove: null } : advice);
 
 /** The captured piece looks guarded, but every guard is stuck in front of its king. */
 function guardIsPinned(fen: string, capture: Move): boolean {
@@ -435,15 +548,17 @@ function loosePiece(fen: string, position: Chess, move: Move, reply: Move, gain:
 }
 
 const PRAISE: Partial<Record<ReasonKind, HabitId>> = {
-  promote: 'endgame', swap: 'trade', attack: 'forcing', develop: 'develop', centre: 'develop', castle: 'king', run: 'endgame', king: 'endgame', box: 'finish'
+  promote: 'endgame', swap: 'trade', attack: 'forcing', develop: 'develop', centre: 'develop', castle: 'king', run: 'endgame', king: 'endgame', box: 'finish', back: 'count', guard: 'guard', air: 'air', save: 'guard'
 };
 
-function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | null, why: string) => Advice, advice: Advice, winning: boolean): Advice {
-  const done = (habit: HabitId | null, why: string): Advice => {
-    const result = tell(habit, why);
-    return advice.grade === 'best' ? { ...result, better: null, betterMove: null } : result;
-  };
+function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | null, why: string) => Advice, advice: Advice, winning: boolean, last?: LastMove): Advice {
+  const done = (habit: HabitId | null, why: string): Advice => praised(tell(habit, why));
   const position = after(fen, toUci(move));
+  const back = takingBack(chess, move, last);
+  if (back) {
+    const { net } = back;
+    return done('count', net === null ? 'You took back.' : net === 0 ? 'You took back. The trade is even.' : net > 0 ? `You took back, and you come out ${net} ahead.` : `You took back. The trade cost you ${-net}, but not taking back would cost more.`);
+  }
   if (move.captured) {
     const gain = gainOf(chess, move);
     if (gain > 0) return isFree(chess, move) ? done('forcing', `You took a free ${NAME[move.captured]}.`) : done('count', 'You counted the trade, and you come out ahead.');
@@ -464,9 +579,12 @@ function praise(fen: string, chess: Chess, move: Move, tell: (habit: HabitId | n
     if (rescue) return done('guard', `Your ${NAME[chess.get(rescue.from)!.type]} on ${rescue.from} was in danger, and now it is safe.`);
   }
   if (isCastle(move)) return done('king', 'You castled. Your king is tucked away and a rook joins the game.');
+  const far = advice.after < 10 ? 'You are far behind. Look for checks, and for traps they might miss.' : null;
   const reason = reasonFor(fen, toUci(move), winning);
+  if (reason?.kind === 'check' && winning) return done('finish', 'This gives check, but their king has at least as many squares as before. Look for moves that take squares away.');
   if (reason?.kind === 'develop') return done('develop', `You brought out a new ${NAME[move.piece]}.`);
   if (reason?.kind === 'centre') return done('develop', `This ${reason.text}.`);
   if (reason) return done(PRAISE[reason.kind] ?? null, `This ${reason.text}.`);
-  return done(null, advice.grade === 'best' ? 'A strong, solid move.' : 'A solid move.');
+  const calm = !position.isCheck() && !prizes(position).length ? ', and nothing of yours is in danger' : '';
+  return done(null, far ?? `${advice.grade === 'best' ? 'A strong move' : 'A good move'}${calm}.`);
 }
