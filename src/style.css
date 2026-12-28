@@ -640,6 +640,14 @@ nav[aria-label='Main'] a:focus-visible {
 .blocks .no {
   background: var(--red-soft);
 }
+.measure p:only-of-type:last-child {
+  grid-column: 1 / -1;
+}
+.habit b small {
+  margin-left: 8px;
+  color: var(--green);
+  font-size: 0.9rem;
+}
 .habits .stuck > span {
   color: var(--green);
 }
@@ -662,7 +670,7 @@ nav[aria-label='Main'] a:focus-visible {
   font-size: 1.2rem;
 }
 .measure p {
-  white-space: nowrap;
+  display: grid;
   color: var(--soft);
   font-weight: 600;
 }

@@ -8,7 +8,7 @@ import { focus, todayPlan, week, type PlanStep } from '../plan.ts';
 import { store } from '../store.ts';
 import { escape, link, plural, type Screen } from '../ui.ts';
 
-const ICON: Record<PlanStep['id'], IconName> = { warmup: 'sun', checkup: 'chart', lesson: 'book', drill: 'target', play: 'play' };
+const ICON: Record<PlanStep['id'], IconName> = { warmup: 'sun', checkup: 'chart', lesson: 'book', drill: 'target', finish: 'flag', play: 'play' };
 const DAY = 'SMTWTFS';
 /** Steps you have already seen finished, so that each tick is drawn only once. */
 const celebrated = new Set<string>();
@@ -43,7 +43,7 @@ export class HomeScreen implements Screen {
       const fresh = s.done && !celebrated.has(key);
       if (s.done) celebrated.add(key);
       return `<li class="${s.done ? `done${fresh ? ' fresh' : ''}` : s === next ? 'now' : ''}"><span class="dot">${icon(s.done ? 'check' : ICON[s.id])}</span><b>${s.name}${s.part ? `<small>${s.part}</small>` : ''}</b>${
-        s.done ? '<em>Done</em>' : link(s.path, 'Start', s === next ? 'main' : 'plain')
+        s.done ? '<em>Done</em>' : link(s.path, s.id === 'play' && game ? 'Continue' : 'Start', s === next ? 'main' : 'plain')
       }</li>`;
     };
     const title = plan.done ? `${icon('check')}Done for today` : plan.back ? 'Welcome back' : 'Today';
@@ -54,7 +54,7 @@ export class HomeScreen implements Screen {
         game ? `Move ${chess.moveNumber()}, ${chess.turn() === game.me ? 'your' : 'their'} turn` : 'Ready when you are'
       }</p></div>${game ? link('play', 'Continue', 'main', 'play') : link(store.played() ? 'new' : 'play', 'New game', 'plain', 'play')}</div></section>
       <div class="side"><section><h2 class="${plan.done ? 'all-done' : ''}">${title}</h2><ol class="today">${plan.steps.map(step).join('')}</ol></section>
-      <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>${work.stuck ? 'Now a habit' : 'Remember'}</p><b>${HABITS[work.habit].line}</b></div></div>` : ''}
+      <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>Remember</p><b>${HABITS[work.habit].line}</b></div></div>` : ''}
         <div class="days" role="img" aria-label="${plural(count, 'day')} of practice this week">${days.map((on, i) => `<span class="${on ? 'on' : ''}">${on ? icon('check') : ''}<small>${initial(i)}</small></span>`).join('')}</div></section></div></div>`;
     this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { still: true });
     this.board.set({ fen: chess.fen(), side: game?.me ?? store.settings().color, last: game?.moves.at(-1) });

@@ -47,7 +47,7 @@ export class NewGameScreen implements Screen {
     put(
       root,
       '.who',
-      `<h2>Opponent</h2><div class="picks four">${LEVELS.map((l, i) => pick('level', String(i), level === i, `<img src="pieces/b${'pnrq'[i]}.svg" alt="">${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about">${LEVELS[level].about}</p>`
+      `<h2>Opponent</h2><div class="picks five">${LEVELS.map((l, i) => pick('level', String(i), level === i, `<img src="pieces/b${'pnbrq'[i]}.svg" alt="">${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about">${LEVELS[level].about}</p>`
     );
     put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id)}`)).join('')}</div>`);
     put(root, '.side-of', `<h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', '<img src="pieces/wk.svg" alt="">White')}${pick('color', 'b', color === 'b', '<img src="pieces/bk.svg" alt="">Black')}</div>`);

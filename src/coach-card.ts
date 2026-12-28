@@ -1,10 +1,13 @@
 /* The coach's words, the winning chance and the list of moves. Shared by the game and its review. */
-import { Chess } from 'chess.js';
-import { NAME, playUci } from './board-facts.ts';
+import { Chess, type Move } from 'chess.js';
+import { NAME, playUci, say } from './board-facts.ts';
 import { GRADE_NAME, type Advice, type Grade } from './coach.ts';
 import { HABITS } from './habits.ts';
 import { habitIcon, icon, type IconName } from './icons.ts';
 import { cap } from './ui.ts';
+
+/** "They played knight to f3", "You castled" */
+export const played = (who: 'You' | 'They', move: Move) => (move.isKingsideCastle() || move.isQueensideCastle() ? `${who} castled` : `${who} played ${say(move)}`);
 
 export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'good' | 'plain' | 'won' = 'plain', under = '') =>
   `<header class="say ${tone}"><span class="tile">${tile}</span><div><h2>${title}</h2>${under ? `<p class="under">${under}</p>` : ''}</div></header>`;
@@ -34,15 +37,18 @@ export function betterLine(advice: Advice): string {
 export function adviceCard(advice: Advice, showBetter: boolean, under = GRADE_NAME[advice.grade], after = ''): string {
   const { habit, grade } = advice;
   const title = habit ? HABITS[habit].line : grade === 'best' || grade === 'good' ? 'Solid move' : 'There was something stronger';
-  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}${after}</p>${showBetter ? betterLine(advice) : ''}${chance(advice)}`;
+  return `${headline(title, habitIcon(habit), tone(grade), under)}<p>${advice.why}${after}</p>${advice.fine ? `<p class="fine">${advice.fine}</p>` : ''}${showBetter ? betterLine(advice) : ''}${chance(advice)}`;
 }
 
 const MARK: Record<Grade, [IconName, string]> = { best: ['star', 'Best move'], good: ['check', 'Good'], weak: ['alert', 'Could be better'], bad: ['cross', 'Mistake'] };
 export const mark = (grade: Grade) => `<span class="mark ${grade}" role="img" aria-label="${MARK[grade][1]}">${icon(MARK[grade][0])}</span>`;
 
 /** Every move so far, two to a row. `grade` gives the mark for a move, and `on` is the number of moves shown on the board. */
-export function tracker(moves: string[], grade: (ply: number) => Grade | undefined, on: number): string {
-  const chess = new Chess();
+export function tracker(moves: string[], grade: (ply: number) => Grade | undefined, on: number, start?: string): string {
+  const chess = new Chess(start);
+  const first = chess.moveNumber();
+  // Playing on may start with Black's move, which belongs on the right.
+  const gap = chess.turn() === 'b' ? ['<span></span>'] : [];
   const cells = moves.map((uci, ply) => {
     const move = playUci(chess, uci);
     const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
@@ -51,7 +57,8 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
     return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${sign}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
-  for (let i = 0; i < cells.length; i += 2) rows.push(`<li><span>${i / 2 + 1}</span>${cells[i]}${cells[i + 1] ?? ''}</li>`);
+  if (cells.length) cells.unshift(...gap);
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<li><span>${i / 2 + first}</span>${cells[i]}${cells[i + 1] ?? ''}</li>`);
   return rows.length ? `<ol class="moves">${rows.join('')}</ol>` : '';
 }
 

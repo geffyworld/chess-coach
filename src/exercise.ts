@@ -1,9 +1,10 @@
 /* One question with a board: tap a piece, make a move or choose an answer. Used by lessons, drills and reviews. */
 import { Chess, type Color } from 'chess.js';
 import type { Arrow, BoardState } from './board.ts';
-import { moveFrom, playUci, say } from './board-facts.ts';
+import { moveFrom, playUci } from './board-facts.ts';
+import { played } from './coach-card.ts';
 import { judge, study } from './coach.ts';
-import type { Puzzle } from './drills.ts';
+import { puzzleAt, unlabelled, type Puzzle, type PuzzleId } from './drills.ts';
 import type { Engine } from './engine.ts';
 import type { Step } from './lessons.ts';
 import { play } from './sound.ts';
@@ -16,6 +17,8 @@ export interface Task {
   side: Color;
   last?: string;
   arrows?: Arrow[];
+  /** Squares to ring from the start. */
+  squares?: string[];
   options?: string[];
   /** A "Nothing" button that answers 'none'. */
   nothing?: boolean;
@@ -28,6 +31,8 @@ export interface Task {
   tries: number;
   /** A test: take the first answer and say nothing about it. */
   silent?: boolean;
+  /** Offers "I don't know". */
+  unsure?: boolean;
   /** Judges a move when more than one answer can be right. */
   judge?: (uci: string) => Promise<{ right: boolean; why: string }>;
 }
@@ -35,7 +40,7 @@ export interface Task {
 const turn = (fen: string) => new Chess(fen).turn();
 
 export function lessonTask(step: Step): Task {
-  const base = { fen: step.fen, side: step.view ?? ('w' as const), tries: Infinity };
+  const base = { fen: step.fen, side: step.view ?? ('w' as const), tries: Infinity, squares: 'squares' in step ? step.squares : undefined };
   const arrows = 'arrows' in step ? step.arrows?.map((move): Arrow => ({ move, color: 'blue' })) : undefined;
   if (step.kind === 'show') return { ...base, kind: 'show', text: step.text, arrows, answers: [], why: '' };
   if (step.kind === 'choice') return { ...base, kind: 'choice', text: step.ask, arrows, options: step.options, answers: [String(step.answer)], why: step.why, hint: step.hint };
@@ -45,14 +50,38 @@ export function lessonTask(step: Step): Task {
 const TRIES = 2;
 export const STOPPED = '<div class="result no"><h2>The coach has stopped</h2><p>Stockfish does not answer. Reload and try again.</p></div>';
 
-export const puzzleTask = (p: Puzzle, silent = false): Task => ({
-  ...p,
-  text: p.ask,
-  side: turn(p.fen),
-  arrows: p.arrow ? [{ move: p.arrow, color: 'blue' }] : [],
-  tries: silent || p.kind === 'choice' ? 1 : TRIES,
-  silent
-});
+interface PuzzleOptions {
+  silent?: boolean;
+  unsure?: boolean;
+  /** Don't say what to look for. Any move that Stockfish finds about as strong is then right. */
+  open?: Engine;
+}
+
+export function puzzleTask([kind, i]: PuzzleId, { silent = false, unsure, open }: PuzzleOptions = {}, made: Puzzle = puzzleAt(kind, i)): Task {
+  const p = open ? unlabelled(kind, made) : made;
+  const task: Task = {
+    ...p,
+    text: p.ask,
+    why: p.named ? `${p.named} ${p.why}` : p.why,
+    side: turn(p.fen),
+    arrows: p.arrow ? [{ move: p.arrow, color: 'blue' }] : [],
+    tries: silent || p.kind === 'choice' ? 1 : TRIES,
+    silent,
+    unsure
+  };
+  // Nothing is as strong as checkmate, so that kind has one right answer.
+  if (!open || !p.named || kind === 'mate') return task;
+  const lines = study(open, p.fen);
+  lines.catch(() => undefined);
+  return {
+    ...task,
+    judge: async uci => {
+      const verdict = await judge(open, p.fen, await lines, uci);
+      const right = (verdict.grade === 'best' || verdict.grade === 'good') && !verdict.fine;
+      return { right, why: right ? `That works too. Another way: ${p.why}` : p.hint };
+    }
+  };
+}
 
 /** Puts you back in the position where you slipped. */
 export function mistakeTask(engine: Engine, { fen, move, advice }: Mistake | Note): Task {
@@ -61,7 +90,7 @@ export function mistakeTask(engine: Engine, { fen, move, advice }: Mistake | Not
   const best = `${advice.better ?? ''}.${advice.reason ? ` ${advice.reason}` : ''}`;
   return {
     kind: 'move',
-    text: `You played ${say(moveFrom(fen, move))}. Find something stronger.`,
+    text: `${played('You', moveFrom(fen, move))}. Find something stronger.`,
     fen,
     side: turn(fen),
     arrows: [{ move, color: 'red' }],
@@ -124,6 +153,12 @@ export class Exercise {
     this.changed();
   }
 
+  /** "I don't know": it counts as missed. */
+  skip(): void {
+    this.state = 'wrong';
+    this.tries = this.task.tries;
+  }
+
   show(): void {
     this.why = this.task.why;
     this.state = 'shown';
@@ -132,7 +167,8 @@ export class Exercise {
 
   board(): BoardState {
     const { task, state, chosen, done } = this;
-    const base: BoardState = { fen: task.fen, side: task.side, last: task.last, arrows: task.arrows };
+    const base: BoardState = { fen: task.fen, side: task.side, last: task.last, arrows: task.arrows, rings: task.squares?.map(square => ({ square, color: 'blue' as const })) };
+    if (task.silent && done && !chosen) return base;
     if (task.silent && done && task.kind === 'move') {
       const chess = new Chess(task.fen);
       playUci(chess, chosen!);
@@ -146,6 +182,7 @@ export class Exercise {
         // Red is only for your own wrong tap. Their attack is amber.
         arrows: [...(task.arrows ?? []), ...(done && task.solution ? [{ move: task.solution, color: 'amber' as const }] : [])],
         rings: [
+          ...(done ? [] : (base.rings ?? [])),
           ...(state === 'wrong' && chosen !== 'none' ? [{ square: chosen!, color: 'red' as const }] : []),
           ...(done ? answers.map(square => ({ square, color: 'green' as const })) : [])
         ]
@@ -199,7 +236,7 @@ export class Exercise {
     if (state === 'right') return `<div class="result yes"><h2>Right</h2><p>${this.why}</p></div>`;
     if (state === 'shown') return `<div class="result"><p>${task.why}</p></div>`;
     if (state !== 'wrong') return '';
-    if (done) return `<div class="result no"><h2>Not quite</h2><p>${this.why === task.why ? '' : `${this.why} `}${task.why}</p></div>`;
+    if (done) return `<div class="result no"><h2>Not quite</h2><p>${this.why === task.why || this.why === task.hint ? '' : `${this.why} `}${task.why}</p></div>`;
     return `<div class="result no"><h2>Not that one</h2><p>${task.judge ? this.why : (task.hint ?? 'Have another look.')}</p></div>`;
   }
 }

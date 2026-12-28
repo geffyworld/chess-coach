@@ -1,13 +1,12 @@
 /* Lessons, drills, the warm-up and the check-up: a board, a question and a way forward. */
 import { Board } from '../board.ts';
-import { DRILLS, ROUND, checkup, puzzleAt, round, type DrillId, type PuzzleId } from '../drills.ts';
+import { DRILLS, PUZZLE_KINDS, ROUND, checkup, firstCheckup, round, type DrillId, type Puzzle, type PuzzleId, type PuzzleKind } from '../drills.ts';
 import { Exercise, lessonTask, mistakeTask, puzzleTask, type Task } from '../exercise.ts';
-import { HABITS } from '../habits.ts';
 import { icon } from '../icons.ts';
 import { LESSONS, type Lesson } from '../lessons.ts';
-import { checkupForm, drillOf, learnedKinds, lesson as lessonWith, nextLesson } from '../plan.ts';
+import { checkupForm, comparable, drillOf, learnedKinds, lesson as lessonWith, nextLesson, todayPlan } from '../plan.ts';
 import { play } from '../sound.ts';
-import { day, store } from '../store.ts';
+import { store } from '../store.ts';
 import { button, link, put, tell, topRow, toTop, type App, type Screen } from '../ui.ts';
 
 export interface Item {
@@ -17,7 +16,12 @@ export interface Item {
 }
 
 const lessonItem = (lesson: Lesson, step: number): Item => ({ open: () => lessonTask(lesson.steps[step]) });
-const puzzleItem = (id: PuzzleId): Item => ({ open: () => puzzleTask(puzzleAt(...id)), answered: right => store.answerPuzzle(id, right) });
+const puzzleItem = (app: App, id: PuzzleId, open: boolean): Item => ({
+  open: () => puzzleTask(id, { open: open ? app.engine : undefined }),
+  answered: right => store.answerPuzzle(id, right)
+});
+/** Two rounds of a kind are enough to know what it looks like. After that, noticing it is part of the question. */
+const FAMILIAR = 2 * ROUND;
 
 abstract class Work implements Screen {
   readonly tab: Screen['tab'];
@@ -46,6 +50,8 @@ abstract class Work implements Screen {
   protected abstract finish(): void;
   protected abstract ending(): string;
   protected abstract endActions(): string;
+  /** Said above the first question. */
+  protected opening = '';
   /** Missed questions come round once more at the end. */
   protected again = false;
 
@@ -56,7 +62,7 @@ abstract class Work implements Screen {
     return this.results.slice(0, this.count).filter(Boolean).length;
   }
 
-  private open(): Exercise {
+  protected open(): Exercise {
     return new Exercise(this.items[this.at].open(), () => this.app.redraw());
   }
 
@@ -67,7 +73,8 @@ abstract class Work implements Screen {
   act(action: string, value: string): void {
     if (action === 'answer') void this.exercise.answer(value);
     if (action === 'show') this.exercise.show();
-    if (action === 'next' && this.exercise.done && !this.over) {
+    if (action === 'skip') this.exercise.skip();
+    if ((action === 'next' || action === 'skip') && this.exercise.done && !this.over) {
       const right = this.exercise.clean;
       const first = this.at < this.count;
       this.results.push(right);
@@ -96,7 +103,7 @@ abstract class Work implements Screen {
     }
     const { exercise } = this;
     put(root, '.pips', this.items.map((_, i) => `<i class="${this.pip(i)}"></i>`).join(''));
-    const once = this.at >= this.count && !this.over ? '<p class="once">Once more</p>' : '';
+    const once = this.at >= this.count && !this.over ? '<p class="once">Once more</p>' : this.at === 0 && !exercise.done ? this.opening : '';
     tell(root, '.panel', this.over ? this.ending() : once + exercise.panel());
     root.querySelector('.stage')!.classList.toggle('ended', this.over);
     put(root, '.actions', this.over ? this.endActions() : this.actions());
@@ -109,12 +116,13 @@ abstract class Work implements Screen {
     if (exercise.state === 'failed') return button('reload-app', 'Reload', 'main', { icon: 'again' });
     if (exercise.done) return button('next', 'Next', 'main', { icon: 'forward' });
     const { task, state, tries } = exercise;
+    if (task.unsure && state !== 'checking') return button('skip', "I don't know");
     if (state === 'checking' || task.silent || task.kind === 'choice') return '';
     // A lesson lets you try twice before it offers the answer.
     return task.tries === Infinity && tries < 2 ? '' : button('show', 'Show me', 'plain', { icon: 'eye' });
   }
 
-  private pip(i: number): string {
+  protected pip(i: number): string {
     const right = i < this.at ? this.results[i] : i === this.at && this.exercise.done && this.exercise.task.kind !== 'show' ? this.exercise.clean : undefined;
     if (right === undefined) return i === this.at ? 'on' : '';
     return this.exercise.task.silent ? 'on' : right ? 'yes' : 'no';
@@ -140,7 +148,8 @@ export class LessonScreen extends Work {
   }
   protected endActions(): string {
     const next = LESSONS[LESSONS.indexOf(this.lesson) + 1];
-    return link(`drill/${drillOf(this.lesson)}`, 'Practise this', 'main', 'target') + (next ? link(`lesson/${next.id}`, 'Next lesson', 'plain', 'forward') : link('', 'Home', 'plain', 'home'));
+    const { finish } = this.lesson;
+    return link(finish ? `finish/${finish}` : `drill/${drillOf(this.lesson)}`, 'Practise this', 'main', 'target') + (next ? link(`lesson/${next.id}`, 'Next lesson', 'plain', 'forward') : link('', 'Home', 'plain', 'home'));
   }
 }
 
@@ -167,7 +176,7 @@ export class DrillScreen extends Round {
   constructor(app: App, id: DrillId, items: Item[]) {
     super(app, 'drills', DRILLS[id].name, 'drills', items);
     this.id = id;
-    this.line = id === 'mixed' || id === 'mistakes' ? HABITS.threat.name : HABITS[DRILLS[id].habit].line;
+    this.line = DRILLS[id].line;
   }
 
   protected finish(): void {
@@ -198,67 +207,131 @@ export function openDrill(app: App, id: DrillId): Screen | null {
   if (!DRILLS[id]) return null;
   const { ids, seen } = round(id, store.seen(id));
   store.saveSeen(id, seen);
-  return new DrillScreen(app, id, ids.map(puzzleItem));
+  // Naming what to look for is a help that fades. A mixed round never says.
+  const familiar = (store.drills()[id]?.rounds ?? 0) >= 2;
+  return new DrillScreen(app, id, ids.map((puzzle, i) => puzzleItem(app, puzzle, id === 'mixed' || (familiar && i % 2 === 1))));
 }
 
 const shuffled = <T>(list: T[]) => list.map(x => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
-/** What you got wrong lately, then questions from lessons you have finished. */
+/** A warm-up for someone with only a lesson or two behind them is shorter. */
+const SHORT = 5;
+const LESSONS_FOR_FULL = 3;
+const REVIEW = 3;
+
+/** What you got wrong lately, one question from an old lesson, then fresh ones from lessons you have finished. */
 function warmupItems(app: App): Item[] {
-  const today = day();
-  const mistakes = store.dueMistakes().map(m => mistakeItem(app, m));
-  const steps = store
-    .lessonMisses()
-    .filter(m => m.due <= today)
-    .map((m): Item => ({ ...lessonItem(lessonWith(m.id), m.step), answered: right => store.answerLessonMiss(m, right) }));
-  const misses = store.misses().filter(m => m.due <= today).map(m => puzzleItem([m.kind, m.i]));
-  const items = [...mistakes, ...[...steps, ...misses].slice(0, 2)];
-  const kinds = shuffled(learnedKinds());
-  const rounds = kinds.map(kind => ({ kind, ...round(kind, store.seen(kind)) }));
-  const used = new Map<DrillId, number>();
-  while (items.length < ROUND) {
-    const { kind, ids } = rounds[items.length % rounds.length];
-    const n = used.get(kind) ?? 0;
-    items.push(puzzleItem(ids[n % ids.length]));
-    used.set(kind, n + 1);
+  const size = store.lessons().length < LESSONS_FOR_FULL ? SHORT : ROUND;
+  const puzzle = (id: PuzzleId) => puzzleItem(app, id, store.practised(id[0]) >= FAMILIAR);
+  const items = store.dueMistakes().slice(0, REVIEW).map(m => mistakeItem(app, m));
+  for (const due of store.dueMisses().slice(0, Math.min(REVIEW, size - 2 - items.length)))
+    items.push(
+      'puzzle' in due
+        ? puzzle([due.puzzle.kind, due.puzzle.i])
+        : { ...lessonItem(lessonWith(due.lesson.id), due.lesson.step), answered: right => store.answerLessonMiss(due.lesson, right) }
+    );
+  const recall = store.recall();
+  if (recall) items.push({ ...lessonItem(lessonWith(recall.id), recall.step), answered: right => store.answerRecall(recall, right) });
+
+  const learned = learnedKinds();
+  const boost = store.boost().filter(kind => learned.includes(kind));
+  const kinds = [...boost, ...shuffled(learned.filter(kind => !boost.includes(kind)))];
+  const rounds = kinds.map(kind => ({ kind, ids: round(kind, store.seen(kind)).ids, used: 0 }));
+  for (let i = 0; items.length < size; i++) {
+    const from = rounds[i % rounds.length];
+    items.push(puzzle(from.ids[from.used++ % from.ids.length]));
   }
-  for (const { kind, ids } of rounds) store.saveSeen(kind, [...new Set([...store.seen(kind), ...ids.slice(0, used.get(kind) ?? 0).map(id => id[1])])]);
+  for (const { kind, ids, used } of rounds) store.saveSeen(kind, [...new Set([...store.seen(kind), ...ids.slice(0, used).map(id => id[1])])]);
   return shuffled(items);
 }
 
 export class WarmupScreen extends Round {
-  protected line = HABITS.threat.name;
+  /** A line from a lesson you know, so that it comes back too. */
+  protected line = shuffled(store.lessons().map(id => lessonWith(id).line))[0] ?? DRILLS.safe.line;
 
   constructor(app: App) {
     super(app, 'home', 'Warm-up', '', warmupItems(app));
   }
   protected finish(): void {
-    store.didToday({ warmup: true });
+    store.finishWarmup();
   }
   protected endActions(): string {
-    const next = store.today().lesson ? undefined : nextLesson();
-    return (next ? link(`lesson/${next.id}`, `Lesson: ${next.name}`, 'main', 'book') : link('play', 'Play', 'main', 'play')) + link('', 'Home', 'plain', 'home');
+    const next = todayPlan().steps.find(s => !s.done);
+    if (!next) return link('', 'Home', 'main', 'home');
+    return link(next.path, next.id === 'lesson' ? `Lesson: ${next.name}` : next.name, 'main', next.id === 'lesson' ? 'book' : 'play') + link('', 'Home', 'plain', 'home');
   }
 }
+
+/** A difference smaller than this is luck as often as progress. */
+const REAL_CHANGE = 4;
 
 export class CheckupScreen extends Work {
-  private before = store.checkups().at(-1);
+  private first = !store.checkups().length;
+  private before = comparable(2 * PUZZLE_KINDS.length);
+  private puzzles: Puzzle[];
+  private score = 0;
+  private missed: number[] = [];
+  /** Going through the answers afterwards. */
+  private answers = false;
 
   constructor(app: App) {
-    super(app, 'progress', 'Check-up', '', checkup(checkupForm()).map(p => ({ open: () => puzzleTask(p, true) })));
+    const first = !store.checkups().length;
+    const puzzles = first ? firstCheckup() : checkup(checkupForm());
+    super(app, 'progress', first ? 'Starting point' : 'Check-up', '', []);
+    this.puzzles = puzzles;
+    this.items = puzzles.map((p, i) => ({ open: () => puzzleTask([kindOf(i), 0], { silent: true, unsure: true, open: first ? undefined : app.engine }, p) }));
+    this.count = this.items.length;
+    this.exercise = this.open();
+    this.opening = first ? `<p class="under">${this.count} quick questions. Most will be new to you. That's the point.</p>` : '';
+  }
+
+  act(action: string, value: string): void {
+    if (action === 'answers') {
+      this.answers = true;
+      this.at = 0;
+      this.opening = '';
+      this.items = this.missed.map(i => ({ open: () => puzzleTask([kindOf(i), 0], {}, this.puzzles[i]) }));
+      this.exercise = this.open();
+      toTop();
+    }
+    super.act(action, value);
+  }
+  protected open(): Exercise {
+    const exercise = super.open();
+    if (this.answers) exercise.show();
+    return exercise;
+  }
+  protected pip(i: number): string {
+    return this.answers ? (i <= this.at ? 'on' : '') : super.pip(i);
   }
   protected finish(): void {
-    store.addCheckup(this.right, this.count);
+    if (this.answers) return;
+    this.score = this.right;
+    this.missed = this.results.flatMap((right, i) => (right ? [] : [i]));
+    // Two questions of a kind, and neither of them right.
+    const weak = this.first ? [] : PUZZLE_KINDS.filter(kind => this.missed.filter(i => kindOf(i) === kind).length === 2);
+    store.addCheckup(this.score, this.count, weak);
   }
   protected ending(): string {
-    const { before } = this;
-    return card(
-      `<strong class="score">${this.right} of ${this.count}</strong>${before && this.right > before.right ? `<span class="best">Up ${this.right - before.right}</span>` : ''}`,
-      before ? `Last time: ${before.right} of ${before.of}` : 'This is your starting point',
-      before ? 'Same test, new positions' : 'We check again in two weeks'
-    );
+    const { before, score, count, first } = this;
+    const up = before ? score - before.right : 0;
+    const weak = store.checkups().at(-1)?.weak ?? [];
+    const small = first ? 'This is your starting point' : before ? `Last time: ${before.right} of ${before.of}` : 'We check again in two weeks';
+    const line = first
+      ? score === count
+        ? 'A strong start.'
+        : 'Your lessons cover the rest.'
+      : weak.length
+        ? `Work on: ${weak.slice(0, 3).map(kind => DRILLS[kind].name).join(', ')}`
+        : before && Math.abs(up) < REAL_CHANGE
+          ? 'About the same as last time'
+          : 'Same test, new positions';
+    return card(`<strong class="score">${score} of ${count}</strong>${up >= REAL_CHANGE ? `<span class="best">Up ${up}</span>` : ''}`, small, line);
   }
   protected endActions(): string {
-    return link('', 'Home', 'main', 'home') + link('progress', 'Progress', 'plain', 'chart');
+    return (this.missed.length && !this.answers ? button('answers', 'See the answers', 'plain', { icon: 'eye' }) : link('progress', 'Progress', 'plain', 'chart')) + link('', 'Home', 'main', 'home');
   }
 }
+
+/** The questions of a check-up go through the kinds in order. */
+const kindOf = (i: number): PuzzleKind => PUZZLE_KINDS[i % PUZZLE_KINDS.length];

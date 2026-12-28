@@ -41,9 +41,9 @@ export const toTop = () => scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smoot
 export const topRow = (path: string, inside: string) =>
   `<a class="btn plain back" href="#/${path}" aria-label="Back">${icon('back')}</a>${inside}`;
 
-/** One block for each of the last ten chances, oldest first. */
-export const blocks = (kept: boolean[]) =>
-  `<div class="blocks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}" class="${i < kept.length ? (kept[i] ? 'yes' : 'no') : ''}"></i>`).join('')}</div>`;
+/** One block for each of the latest chances, oldest first. */
+export const blocks = (kept: boolean[], length: number) =>
+  `<div class="blocks${length > 10 ? ' twenty' : ''}" aria-hidden="true">${Array.from({ length }, (_, i) => `<i style="--i:${i}" class="${i < kept.length ? (kept[i] ? 'yes' : 'no') : ''}"></i>`).join('')}</div>`;
 
 /** Replaces an element's contents only if they changed, so that focus and scrolling survive. */
 const shown = new WeakMap<Element, string>();
@@ -72,7 +72,11 @@ export function tell(root: ParentNode, selector: string, html: string): void {
   const result = element.querySelector<HTMLElement>('.result');
   if (result) element.scrollTop += result.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom + 14;
   const title = element.querySelector('h2, .ask, .lead')?.textContent ?? '';
-  if (element.dataset.title === title) return;
+  if (element.dataset.title === title) {
+    // Or every new line would ease in again.
+    element.classList.remove('fresh');
+    return;
+  }
   element.dataset.title = title;
   element.classList.remove('fresh');
   void element.offsetWidth;

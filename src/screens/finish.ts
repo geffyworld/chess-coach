@@ -2,13 +2,16 @@
 import { Chess } from 'chess.js';
 import { moveFrom, playUci, say } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
-import { headline } from '../coach-card.ts';
-import { FINISHES, type Finish } from '../finish.ts';
+import { headline, played } from '../coach-card.ts';
+import { FINISHES, teachingMove, type Finish } from '../finish.ts';
 import { icon } from '../icons.ts';
 import { LEVELS, opponentMove } from '../opponent.ts';
 import { play } from '../sound.ts';
 import { store } from '../store.ts';
 import { button, link, plural, put, tell, topRow, type App, type Screen } from '../ui.ts';
+
+/** Moves that count as having practised it, won or not. */
+const TRIED = 12;
 
 const GOAL: Record<Finish['goal'], string> = { mate: 'Give checkmate', promote: 'Turn your pawn into a queen', win: 'Win the game' };
 
@@ -22,7 +25,7 @@ export class FinishScreen implements Screen {
   private board: Board | null = null;
   private state: 'mine' | 'theirs' | 'won' | 'drawn' | 'late' = 'mine';
   private warning = '';
-  private help: string | null = null;
+  private help: { uci: string; reason: string | null } | null = null;
   private helping = false;
   private turnId = 0;
 
@@ -78,10 +81,25 @@ export class FinishScreen implements Screen {
     const id = this.turnId;
     this.helping = true;
     this.app.redraw();
-    const best = await this.best();
+    const best = await this.lesson();
     this.helping = false;
     if (id === this.turnId && this.state === 'mine') this.help = best;
     this.app.redraw();
+  }
+
+  /** For a checkmate: a move that follows the method, not just the fastest one. */
+  private async lesson(): Promise<{ uci: string; reason: string | null } | null> {
+    if (this.finish.goal !== 'mate') {
+      const uci = await this.best();
+      return uci ? { uci, reason: null } : null;
+    }
+    try {
+      const lines = await this.app.engine.search(this.chess.fen(), { depth: 18, movetime: 900, lines: 8 });
+      return lines.length ? teachingMove(this.finish, this.chess, lines) : null;
+    } catch {
+      this.app.engineState = 'broken';
+      return null;
+    }
   }
 
   private async best(): Promise<string | null> {
@@ -122,6 +140,7 @@ export class FinishScreen implements Screen {
       return this.app.redraw();
     }
     this.push(uci);
+    if (this.used === TRIED) store.didFinish(this.finish.id);
     if (this.over()) return;
     this.state = 'theirs';
     this.app.redraw();
@@ -139,11 +158,11 @@ export class FinishScreen implements Screen {
     if (chess.isCheckmate() ? chess.turn() === 'b' : queen) {
       this.state = 'won';
       store.addFinish(finish.id, this.used);
-      store.didToday({});
       play('win');
     } else if (chess.isGameOver()) this.state = 'drawn';
     else if (this.used >= finish.limit && chess.turn() === 'w') this.state = 'late';
     else return false;
+    store.didFinish(finish.id);
     this.app.redraw();
     return true;
   }
@@ -167,7 +186,7 @@ export class FinishScreen implements Screen {
       side: 'w',
       last: this.moves.at(-1),
       open: this.state === 'mine' && this.app.engineState === 'ready',
-      arrows: this.help ? [{ move: this.help, color: 'green' }] : []
+      arrows: this.help ? [{ move: this.help.uci, color: 'green' }] : []
     };
     this.board.set(view);
   }
@@ -181,8 +200,9 @@ export class FinishScreen implements Screen {
     if (state === 'drawn' && this.chess.isCheckmate()) return `${headline('They gave checkmate', icon('flag'), 'weak')}<p>Take back and look at what they were aiming at.</p>`;
     if (state === 'drawn') return `${headline("It's a draw", icon('flag'), 'weak')}<p>${this.chess.isThreefoldRepetition() ? 'The same position came up three times.' : 'The win slipped away.'} Take back and try another way.</p>`;
     if (state === 'late') return `${headline('Out of moves', icon('flag'), 'weak')}<p>You were winning all along. Go again and remember: <b>${finish.line}</b>.</p>`;
-    return `${headline(GOAL[finish.goal], icon('target'), 'plain', 'You are White')}<p class="better">${finish.line}.</p>${
-      this.warning ? `<p class="result no">${this.warning}</p>` : this.help ? `<p class="better"><b>Try:</b> ${say(moveFrom(this.chess.fen(), this.help))}.</p>` : ''
+    const theirs = this.state === 'mine' ? this.chess.history({ verbose: true }).at(-1) : undefined;
+    return `${headline(GOAL[finish.goal], icon('target'), 'plain', theirs ? played('They', theirs) : 'You are White')}<p class="better">${finish.line}.</p>${
+      this.warning ? `<p class="result no">${this.warning}</p>` : this.help ? `<p class="better"><b>Try:</b> ${say(moveFrom(this.chess.fen(), this.help.uci))}.${this.help.reason ? ` ${this.help.reason}` : ''}</p>` : ''
     }`;
   }
 

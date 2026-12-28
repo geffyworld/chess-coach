@@ -14,7 +14,7 @@ import { DrillsScreen, LessonsScreen, RulesScreen } from './screens/lists.ts';
 import { NewGameScreen } from './screens/new-game.ts';
 import { PlayScreen } from './screens/play.ts';
 import { ProgressScreen } from './screens/progress.ts';
-import { openReview } from './screens/review.ts';
+import { openPlayOn, openReview } from './screens/review.ts';
 import { SettingsScreen } from './screens/settings.ts';
 import { CheckupScreen, LessonScreen, WarmupScreen, openDrill } from './screens/work.ts';
 import { unlockSound } from './sound.ts';
@@ -98,6 +98,8 @@ function find(name: string, id: string): Screen | null {
       return new ProgressScreen();
     case 'review':
       return openReview(app, id);
+    case 'again':
+      return openPlayOn(app, id);
     case 'settings':
       return new SettingsScreen(app);
   }
@@ -105,7 +107,7 @@ function find(name: string, id: string): Screen | null {
 }
 
 /** Where to go when a page no longer exists, such as a round with no mistakes left. */
-const INSTEAD: Record<string, string> = { new: 'play', lesson: 'lessons', drill: 'drills', finish: 'drills', review: 'progress' };
+const INSTEAD: Record<string, string> = { new: 'play', lesson: 'lessons', drill: 'drills', finish: 'drills', review: 'progress', again: 'progress' };
 
 /** Draws the screen. If that goes wrong, you can still get out. */
 function show(): void {

@@ -35,6 +35,10 @@ const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, line
 const BRUSHES = { red: brush('r', '#c9401b'), green: brush('g', '#1d7a55'), blue: brush('b', '#2456e6'), amber: brush('y', '#c27a08'), yellow: brush('y', '#c27a08') };
 const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
+/** More squares than this change only when a new position is set up, not when a move is played. */
+const ONE_MOVE = 6;
+const squares = (fen: string) => fen.split(' ')[0].replace(/\d/g, n => '.'.repeat(Number(n))).replace(/\//g, '');
+
 export class Board {
   private ground: Api;
   private box: HTMLElement;
@@ -94,7 +98,14 @@ export class Board {
     const color = chess.turn() === 'w' ? 'white' : 'black';
     const dests: Dests = new Map();
     if (state.open) for (const m of chess.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
+    const now = squares(this.ground.getFen());
+    const jump = [...squares(state.fen)].filter((piece, i) => piece !== now[i]).length > ONE_MOVE;
+    if (jump) {
+      this.box.classList.add('swap');
+      setTimeout(() => this.box.classList.remove('swap'), 220);
+    }
     this.ground.set({
+      animation: { enabled: !jump },
       fen: state.fen,
       orientation: state.side === 'w' ? 'white' : 'black',
       turnColor: color,

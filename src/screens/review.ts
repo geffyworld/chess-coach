@@ -1,15 +1,16 @@
 /* Going over a finished game, one key moment at a time. You look for the better move before you see it. */
 import { Chess } from 'chess.js';
-import { moveFrom, playUci, say } from '../board-facts.ts';
+import { moveFrom, playUci } from '../board-facts.ts';
 import { Board, type BoardState } from '../board.ts';
-import { adviceCard, followMoves, headline, mark, tracker } from '../coach-card.ts';
+import { adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
 import { Exercise, STOPPED, mistakeTask } from '../exercise.ts';
 import { HABITS, type HabitId } from '../habits.ts';
 import { icon } from '../icons.ts';
+import { practice, stuckHabits } from '../plan.ts';
 import { store, type FinishedGame, type Note } from '../store.ts';
 import { button, link, plural, put, tell, topRow, toTop, type App, type Screen } from '../ui.ts';
-import { RESULT } from './play.ts';
+import { PlayScreen, RESULT } from './play.ts';
 
 const W = 300;
 const H = 76;
@@ -28,6 +29,11 @@ export function chanceLine({ chances, key }: Pick<FinishedGame, 'chances' | 'key
     </div><span class="hundred">100%</span><span class="fifty">50%</span><span class="zero">0%</span></figure>`;
 }
 
+/** The last review, so that you find your answers again after playing on. */
+let kept: { id: string; trials: (Exercise | null)[] } | null = null;
+
+const placeAt = (id: string, moment: number) => `${encodeURIComponent(id)}~${moment}`;
+
 export class ReviewScreen implements Screen {
   readonly tab = 'progress';
   readonly title = 'Review';
@@ -39,11 +45,15 @@ export class ReviewScreen implements Screen {
   /** One question for every slip. They keep their answers when you go back to them. */
   private trials: (Exercise | null)[];
   private ending = false;
+  /** Habits that this game showed have stuck. Said once. */
+  private stuck: HabitId[] = [];
 
-  constructor(app: App, game: FinishedGame) {
+  constructor(app: App, game: FinishedGame, moment?: number) {
     this.app = app;
     this.game = game;
-    this.trials = game.key.map(() => null);
+    this.at = moment ?? 0;
+    this.trials = moment !== undefined && kept?.id === game.id ? kept.trials : game.key.map(() => null);
+    kept = { id: game.id, trials: this.trials };
     if (!game.key.length) this.looking = game.moves.length;
   }
 
@@ -71,13 +81,25 @@ export class ReviewScreen implements Screen {
     return this.trials[this.at];
   }
 
+  /** The better move leaves a game to play. */
+  private get canPlayOn(): boolean {
+    const { fen, advice } = this.game.key[this.at];
+    const chess = new Chess(fen);
+    return !!advice.betterMove && !!playUci(chess, advice.betterMove) && !chess.isGameOver() && this.app.engineState !== 'broken';
+  }
+
   private isSlip = (note: Note) => isSlip(note.advice.grade) && !!note.advice.betterMove;
 
   private finish(): void {
-    store.fixGame(this.game.id, this.trials.filter(t => t?.clean).length);
+    store.fixGame(this.game.id, this.trials.filter(t => t?.state === 'right').length);
     const habit = this.lesson();
     // Looking back at an old game doesn't change what to work on now.
-    if (habit && store.games()[0]?.id === this.game.id) store.saveFocus(habit);
+    if (store.games()[0]?.id !== this.game.id) return;
+    if (habit) store.saveFocus(habit);
+    const now = stuckHabits();
+    const fresh = now.filter(id => !store.stuck().includes(id));
+    if (fresh.length) this.stuck = fresh;
+    store.saveStuck(now);
   }
 
   /** The habit that slipped most in this game. */
@@ -97,7 +119,7 @@ export class ReviewScreen implements Screen {
   draw(root: HTMLElement): void {
     const { game, at, looking } = this;
     if (!this.board) {
-      const share = game.judged ? `${game.good} of ${game.judged} good` : '';
+      const share = game.dropped === undefined ? '' : `Pieces given away: ${game.dropped}`;
       root.innerHTML = `<div class="stage review"><div class="boardbox"></div><aside aria-label="Review">
         <div class="against">${topRow('progress', `<h1 tabindex="-1">${RESULT[game.result]}</h1><p>${share}</p>`)}</div><div class="graph"></div><nav class="steps" aria-label="Key moments"></nav>
         <section class="card coach" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
@@ -159,11 +181,11 @@ export class ReviewScreen implements Screen {
       const chess = new Chess();
       for (const uci of game.moves.slice(0, looking)) playUci(chess, uci);
       const move = chess.history({ verbose: true }).at(-1)!;
-      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', `${move.color === game.me ? 'You' : 'They'} played ${say(move)}`);
+      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', played(move.color === game.me ? 'You' : 'They', move));
     }
     if (this.ending) return this.summary();
     const note = game.key[this.at];
-    const under = `Move ${Math.floor(note.ply / 2) + 1}: ${this.played(note)}`;
+    const under = `Move ${Math.floor(note.ply / 2) + 1}: ${this.said(note)}`;
     if (!trial) return adviceCard(note.advice, true, under);
     if (trial.state === 'right') return `${headline('You fixed it', icon('check'), 'good', under)}<p>${trial.why}</p><p>${note.advice.why}</p>`;
     if (trial.done) return adviceCard(note.advice, true, under);
@@ -176,15 +198,18 @@ export class ReviewScreen implements Screen {
   private summary(): string {
     const habit = this.lesson();
     const slips = this.trials.filter(Boolean);
-    const fixed = slips.filter(t => t!.clean).length;
-    const score = slips.length ? `<p class="under">You fixed ${fixed} of ${slips.length}</p>` : '';
+    const found = slips.filter(t => t!.state === 'right').length;
+    const first = slips.filter(t => t!.clean).length;
+    const score =
+      (slips.length ? `<p class="under">You found ${found} of ${slips.length}${first && found > 1 ? `, ${first === found ? 'all' : first} first time` : ''}</p>` : '') +
+      this.stuck.map(id => `<p class="under">Now a habit: ${HABITS[id].line}</p>`).join('');
     if (!habit) return `<div class="takeaway"><span class="disc">${icon('star')}</span><p>Next game, remember</p><h2>${HABITS.threat.name}</h2>${score}</div>`;
     const times = this.counts()[habit]!;
     return `<div class="takeaway"><span class="disc blue">${icon('star')}</span><p>Next game, remember</p><h2>${HABITS[habit].line}</h2><p>This slipped ${times === 1 ? 'once' : plural(times, 'time')}.</p>${score}</div>`;
   }
 
-  private played(note: Note): string {
-    return `${say(moveFrom(note.fen, note.move))}${note.undone ? ', taken back' : ''}`;
+  private said(note: Note): string {
+    return `${played('You', moveFrom(note.fen, note.move))}${note.undone ? ', taken back' : ''}`;
   }
 
   private actions(): string {
@@ -193,15 +218,36 @@ export class ReviewScreen implements Screen {
     if (looking !== null) return link('new', 'New game', 'main', 'play');
     if (this.ending) {
       const habit = this.lesson();
-      return link('new', 'New game', habit ? 'plain' : 'main', 'play') + (habit ? link(`drill/${HABITS[habit].drill}`, 'Practise this', 'main', 'target') : '');
+      return link('new', 'New game', habit ? 'plain' : 'main', 'play') + (habit ? link(practice(habit).path, 'Practise this', 'main', 'target') : '');
     }
     if (trial?.state === 'failed') return button('reload-app', 'Reload', 'main', { icon: 'again' });
     if (trial && !trial.done) return button('show', 'Show me', 'plain', { icon: 'eye' });
-    return button('next', at + 1 < game.key.length ? 'Next moment' : 'What to remember', 'main', { icon: 'forward' });
+    const again = trial && this.canPlayOn ? link(`again/${placeAt(game.id, at)}`, 'Play on from here', 'plain', 'play') : '';
+    return again + button('next', at + 1 < game.key.length ? 'Next moment' : 'What to remember', 'main', { icon: 'forward' });
   }
 }
 
-export const openReview = (app: App, id: string): Screen | null => {
+/** "<game>~<moment>" */
+function find(place: string): { game: FinishedGame; moment?: number } | null {
+  const [id, moment] = place.split('~');
   const game = store.games().find(g => g.id === id);
-  return game ? new ReviewScreen(app, game) : null;
-};
+  return game ? { game, moment: game.key[Number(moment)] ? Number(moment) : undefined } : null;
+}
+
+export function openReview(app: App, place: string): Screen | null {
+  const found = find(place);
+  return found && new ReviewScreen(app, found.game, found.moment);
+}
+
+/** A key moment again, from the better move on, against the same opponent. */
+export function openPlayOn(app: App, place: string): Screen | null {
+  const { game, moment } = find(place) ?? {};
+  const note = moment === undefined ? undefined : game?.key[moment];
+  if (!game || !note?.advice.betterMove) return null;
+  const at = placeAt(game.id, moment!);
+  return new PlayScreen(
+    app,
+    { me: game.me, level: game.level, mode: 'think', start: note.fen, moves: [note.advice.betterMove], notes: [], practice: true },
+    { review: `review/${at}`, again: `again/${at}` }
+  );
+}

@@ -1,15 +1,15 @@
 /* A coached game. */
 import { Chess } from 'chess.js';
-import { material, playUci, say } from '../board-facts.ts';
+import { material, playUci } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { adviceCard, followMoves, headline, mark, tracker } from '../coach-card.ts';
+import { adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
 import { isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
 import { habitIcon, icon } from '../icons.ts';
 import { LEVELS } from '../opponent.ts';
 import { focus, offer, type Offer } from '../plan.ts';
-import { store, type SavedGame } from '../store.ts';
+import { gaveAway, store, type SavedGame } from '../store.ts';
 import { button, link, plural, put, tell, topRow, type App, type Screen } from '../ui.ts';
 
 /** Quick verdicts arrive before this, and the old words stay until then. */
@@ -17,9 +17,16 @@ const PATIENCE = 250;
 
 const QUESTIONS = `<ol class="questions"><li>${icon('eye')}What do they want?</li><li>${icon('bolt')}Any check or capture?</li><li>${icon('shield')}Will it be safe?</li></ol>`;
 
+/** Playing on from a key moment: where you came from, and how to start over. */
+interface From {
+  review: string;
+  again: string;
+}
+
 export class PlayScreen implements Screen {
-  readonly tab = 'play';
-  readonly title = 'Game';
+  readonly tab: Screen['tab'];
+  readonly title: string;
+  private from: From | null;
   private app: App;
   private game: Game;
   private board: Board | null = null;
@@ -32,7 +39,10 @@ export class PlayScreen implements Screen {
   private offer: Offer | null = null;
   private offered = false;
 
-  constructor(app: App, saved: SavedGame) {
+  constructor(app: App, saved: SavedGame, from: From | null = null) {
+    this.from = from;
+    this.tab = from ? 'progress' : 'play';
+    this.title = from ? 'Play on' : 'Game';
     this.app = app;
     this.game = new Game(
       app.engine,
@@ -60,15 +70,17 @@ export class PlayScreen implements Screen {
     else if (action === 'ending') this.ending = true;
     else if (action === 'stay') this.ending = false;
     else if (action === 'end') return this.end();
+    else if (action === 'afresh') return this.app.go(this.from!.again);
     else if (action === 'reload') location.reload();
     else if (action === 'nothing') game.reply('none');
     else if (action === 'accept' || action === 'decline') {
       const { offer } = this;
       if (!offer) return;
       store.saveOffer(offer.kind);
+      if (offer.mode) store.saveOffer('mode');
       if (action === 'accept') store.saveSettings({ ...store.settings(), ...(offer.mode && { mode: offer.mode }), ...(offer.level !== undefined && { level: offer.level }) });
       this.offer = null;
-      if (action === 'accept') return this.app.go('new');
+      if (action === 'accept') return this.app.go(offer.path ?? 'new');
     } else {
       this.looking = null;
       if (action === 'back') game.takeBack();
@@ -120,26 +132,28 @@ export class PlayScreen implements Screen {
       // Their last move may have ended the game while the question was open.
       this.ending = false;
       this.offered = true;
-      if (game.finished!.result !== 'stopped') this.offer = offer();
+      if (!this.from && game.finished!.result !== 'stopped') this.offer = offer();
     }
     const own = mode === 'own' && game.phase !== 'over';
     // While a piece hangs after a mistake, the count would mislead.
     const points = game.phase === 'paused' || game.phase === 'judging' ? null : material(this.position(), me);
     const count = points === null || points === 0 ? '' : `${plural(Math.abs(points), 'point')} ${points > 0 ? 'ahead' : 'behind'}`;
-    put(root, '.against', topRow('', `<h1 tabindex="-1">${LEVELS[level].who}</h1><p>${count}</p>${game.phase === 'over' || this.ending ? '' : button('ending', 'End game')}`));
+    const { from } = this;
+    const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
+    put(root, '.against', topRow(from?.review ?? '', `<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
     if (game.phase !== 'judging' || this.slow || this.looking !== null) {
       tell(root, '.coach', this.coach());
       root.querySelector('.coach')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
     }
     put(root, '.actions', this.actions());
-    const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), this.looking ?? moves.length);
+    const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), this.looking ?? moves.length, game.saved.start);
     followMoves(root.querySelector('.movebox')!, put(root, '.movebox', list));
     this.board.set(this.view());
   }
 
   private position(): Chess {
     if (this.looking === null) return this.game.chess;
-    const chess = new Chess();
+    const chess = new Chess(this.game.saved.start);
     for (const uci of this.game.saved.moves.slice(0, this.looking)) playUci(chess, uci);
     return chess;
   }
@@ -157,7 +171,7 @@ export class PlayScreen implements Screen {
     if (game.phase === 'paused' && game.advice) {
       if (game.revealed) {
         // The better move belongs to the position before the slip.
-        const before = new Chess();
+        const before = new Chess(game.saved.start);
         for (const uci of moves.slice(0, -1)) playUci(before, uci);
         return { fen: before.fen(), side: me, last: moves.at(-2), arrows: game.advice.betterMove ? [{ move: game.advice.betterMove, color: 'green' }] : [] };
       }
@@ -167,7 +181,7 @@ export class PlayScreen implements Screen {
       if (game.hint?.threatMove && game.hint.threat) arrows.push({ move: game.hint.threatMove, color: 'red' });
       if (game.question?.chosen && game.threat) arrows.push({ move: game.threat.move, color: 'red' });
       if (game.revealed && game.hint) arrows.push({ move: game.hint.move, color: 'green' });
-      else if (game.hint) rings = game.hint.squares.map(square => ({ square, color: 'blue' }));
+      else if (game.hint) rings = (mode === 'think' && game.hint.clueSquares.length ? game.hint.clueSquares : game.hint.squares).map(square => ({ square, color: 'blue' }));
     }
     return { ...base, arrows, rings, open: game.phase === 'mine' && !game.asking && this.app.engineState === 'ready' && !this.ending };
   }
@@ -182,7 +196,7 @@ export class PlayScreen implements Screen {
       const note = game.saved.mode === 'own' && game.phase !== 'over' ? undefined : game.noteAt(looking - 1);
       if (note) return adviceCard(note.advice, true);
       const move = this.position().history({ verbose: true }).at(-1)!;
-      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', `${move.color === game.saved.me ? 'You' : 'They'} played ${say(move)}`);
+      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', played(move.color === game.saved.me ? 'You' : 'They', move));
     }
     switch (game.phase) {
       case 'judging':
@@ -194,8 +208,16 @@ export class PlayScreen implements Screen {
       case 'over':
         return this.over();
       case 'mine':
-        return this.yourMove();
+        return this.yourMove() + this.stopHere();
     }
+  }
+
+  /** A good moment to stop, said once. */
+  private stopHere(): string {
+    const { game } = this;
+    if (!game.pause || game.asking) return '';
+    const text = game.pause === 'enough' ? "That's today's play done. Carry on, or stop here." : 'This one is gone. The lesson is in the key moments.';
+    return `<div class="offer"><p>${text}</p><div class="row">${button('end', 'Stop and review')}</div></div>`;
   }
 
   private yourMove(): string {
@@ -203,9 +225,9 @@ export class PlayScreen implements Screen {
     const { hint, advice, question } = game;
     const { moves, mode } = game.saved;
     const after = game.answer === 'took it' ? ' They found it.' : game.answer === 'missed it' ? ' They missed it.' : '';
-    const recap = advice ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}</span></p>` : '';
+    const recap = advice ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}${advice.fine ? ` ${advice.fine}` : ''}</span></p>` : '';
     const theirs = game.chess.history({ verbose: true }).at(-1);
-    const under = game.chess.isCheck() ? 'You are in check' : theirs ? `They played ${say(theirs)}` : 'You start';
+    const under = theirs ? played('They', theirs) : 'You start';
     const habit = moves.length < 2 ? focus()?.habit : undefined;
     const last = habit ? `<p class="recap">${icon('star')}<span>Remember: <b>${HABITS[habit].line}</b></span></p>` : recap;
     if (question) {
@@ -215,15 +237,16 @@ export class PlayScreen implements Screen {
     }
     if (hint)
       return `${headline(hint.title, habitIcon(hint.threat ? 'threat' : hint.habit), hint.threat ? 'bad' : 'plain', under)}
-        ${hint.threat ? `<p>${hint.threat}</p>` : ''}${game.revealed ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason ? ` ${hint.reason}` : ''}</p>` : ''}${last}`;
+        ${hint.threat ? `<p>${hint.threat}</p>` : ''}${mode === 'think' && hint.clue && !game.revealed ? `<p>${hint.clue}</p>` : ''}${game.revealed ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason ? ` ${hint.reason}` : ''}</p>` : ''}${last}`;
     if (mode === 'guide' || this.asked) return `${headline('Your move', icon('eye'), 'plain', under)}<p class="thinking">Looking at the position</p>${last}`;
     return `${headline('Your move', icon('play'), 'plain', under)}${QUESTIONS}${last}`;
   }
 
   private over(): string {
     const { chess, finished } = this.game;
-    const { result, good, judged } = finished!;
-    const share = `<p>${good} of ${judged} good moves</p>`;
+    if (this.from) return this.verdict();
+    const { result, dropped } = finished!;
+    const share = `<p>${dropped ? `Pieces given away: ${dropped}` : 'You gave no pieces away.'}</p>`;
     const ask = this.offer
       ? `<div class="offer"><p>${this.offer.text}</p><div class="row">${button('accept', this.offer.yes)}${button('decline', this.offer.no)}</div></div>`
       : '';
@@ -242,12 +265,28 @@ export class PlayScreen implements Screen {
     return `${headline(RESULT[result], icon('flag'))}<p>${why}</p>${ask}`;
   }
 
+  /** One line on how playing on went. */
+  private verdict(): string {
+    const { chess, finished, saved } = this.game;
+    const { result, chances, me } = finished!;
+    const slip = saved.notes.find(n => !n.undone && gaveAway(n));
+    const lead = material(chess, me);
+    if (result === 'win') return `${headline('You finished it', icon('star'), 'won')}<p>Checkmate, from the move you missed.</p>`;
+    if (result === 'loss') return `${headline('They turned it round', icon('flag'), 'weak')}<p>Try once more.</p>`;
+    if (slip) return `${headline(`It slipped again on move ${slip.fen.split(' ')[5]}`, icon('alert'), 'weak')}<p>${slip.advice.why}</p>`;
+    if (result === 'draw') return `${headline("It's a draw", icon('flag'))}<p>Try once more, or carry on with the review.</p>`;
+    if (lead > 0) return `${headline(`You kept a ${lead}-point lead`, icon('check'), 'good')}<p>You gave nothing away.</p>`;
+    if (chances.at(-1)!.after >= chances[0].after - 10) return `${headline('You held your ground', icon('check'), 'good')}<p>${plural(chances.length, 'move')} without giving anything away.</p>`;
+    return `${headline('It got harder', icon('alert'), 'weak')}<p>Nothing was lost for free. Try once more.</p>`;
+  }
+
   private actions(): string {
     const { game } = this;
     if (this.app.engineState === 'broken') return button('reload', 'Reload', 'main', { icon: 'again' });
     if (this.app.engineState === 'loading') return '';
     if (this.ending) return button('stay', 'Keep playing') + button('end', game.saved.notes.length ? 'End and review' : 'End game', 'main');
     if (this.looking !== null) return button('now', 'Back to the game', 'main', { icon: 'forward' });
+    if (game.phase === 'over' && this.from) return button('afresh', 'Try again', 'plain', { icon: 'again' }) + link(this.from.review, 'Back to the review', 'main', 'forward');
     if (game.phase === 'over') {
       const { key, id } = game.finished!;
       return link('new', 'New game', key.length ? 'plain' : 'main', 'play') + (key.length ? link(`review/${encodeURIComponent(id)}`, 'Key moments', 'main', 'eye') : '');
