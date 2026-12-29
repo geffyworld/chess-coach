@@ -56,8 +56,9 @@ a {
   color: inherit;
 }
 :not(.cg-wrap *) > svg {
-  width: 1.35em;
-  height: 1.35em;
+  /* Even sizes in even boxes: half a pixel left over would push an icon off centre. */
+  width: round(1.35em, 2px);
+  height: round(1.35em, 2px);
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -454,8 +455,8 @@ nav[aria-label='Main'] a:focus-visible {
   grid-area: 1 / 1;
   align-self: center;
   z-index: 1;
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   color: var(--on);
   stroke-width: 3;
 }
@@ -1007,8 +1008,8 @@ nav[aria-label='Main'] a:focus-visible {
   white-space: nowrap;
 }
 .actions .btn svg {
-  width: 1.15em;
-  height: 1.15em;
+  width: round(1.15em, 2px);
+  height: round(1.15em, 2px);
 }
 .actions .btn:only-child {
   font-size: 1.1rem;
@@ -1342,8 +1343,8 @@ nav[aria-label='Main'] a:focus-visible {
   color: var(--on);
 }
 .mark svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   stroke-width: 3.2;
 }
 .mark.weak {
@@ -1412,6 +1413,8 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .plot {
   position: relative;
+  /* Room for half of the first dot. */
+  margin-left: 8px;
   height: 76px;
 }
 .plot > svg {
@@ -1467,13 +1470,13 @@ nav[aria-label='Main'] a:focus-visible {
   line-height: 1;
 }
 .line .zero {
-  bottom: 0;
+  bottom: calc(4px - 0.5em);
 }
 .line .fifty {
-  bottom: 37px;
+  bottom: calc(42px - 0.5em);
 }
 .line .hundred {
-  bottom: 75px;
+  bottom: calc(80px - 0.5em);
 }
 
 /* lessons and drills */
@@ -1948,8 +1951,8 @@ cg-board square.check {
     font-size: 13px;
   }
   nav[aria-label='Main'] a svg {
-    width: 23px;
-    height: 23px;
+    width: 24px;
+    height: 24px;
   }
   .page {
     padding: 18px 14px 24px;
@@ -2266,6 +2269,20 @@ cg-board square.check {
   }
   .stage cg-board {
     border-radius: 0;
+  }
+  /* Small squares need small letters, or the pieces cover them. */
+  .cg-wrap coords {
+    font-size: 9px;
+  }
+  .cg-wrap coords.files {
+    bottom: 1px;
+  }
+  .cg-wrap coords.files coord {
+    padding-right: 2px;
+  }
+  .cg-wrap coords.ranks {
+    top: 2px;
+    left: 2px;
   }
   .stage .coach h2 {
     font-size: 1.25rem;
