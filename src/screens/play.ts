@@ -136,13 +136,15 @@ export class PlayScreen implements Screen {
     const own = mode === 'own' && game.phase !== 'over';
     // While a piece hangs after a mistake, the count would mislead.
     const points = game.phase === 'over' || game.phase === 'paused' || game.phase === 'judging' ? null : material(this.position(), me);
-    const count = points === null || points === 0 ? '' : `${plural(Math.abs(points), 'point')} ${points > 0 ? 'ahead' : 'behind'}`;
+    const count = points === null || points === 0 ? '' : `${Math.abs(points)} ${points > 0 ? 'ahead' : 'behind'}`;
     const { from } = this;
     const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
     put(root, '.against', topRow(from?.review ?? '', `${from ? '' : face(level)}<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
     if (game.phase !== 'judging' || this.slow || this.looking !== null) {
-      tell(root, '.yours', this.yours());
-      tell(root, '.now', this.now());
+      const [yours, now] = [this.yours(), this.now()];
+      root.querySelector('aside')!.classList.toggle('pair', !!yours && !!now);
+      tell(root, '.yours', yours);
+      tell(root, '.now', now);
       root.querySelector('.now')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
     }
     put(root, '.actions', this.actions());
