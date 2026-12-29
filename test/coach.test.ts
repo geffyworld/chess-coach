@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { captureGain, gainOf, moveFrom, say } from '../src/board-facts.ts';
+import { whyBetter } from '../src/compare.ts';
 import { hint, judge, study } from '../src/coach.ts';
 import { reasonFor } from '../src/reasons.ts';
 import { parseInfo, winChance } from '../src/engine.ts';
@@ -81,7 +82,7 @@ describe('reasons', () => {
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const cases: [fen: string, uci: string, text: string | null][] = [
     [START, 'e2e4', 'puts a pawn in the middle of the board and opens a path for a bishop'],
-    [START, 'g1f3', 'brings out a new knight'],
+    [START, 'g1f3', 'brings out a new knight and covers d4 and e5 in the middle'],
     ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'f2f3', 'guards your knight on e4'],
     ['4r1k1/5ppp/8/8/4N3/8/5PPP/3R2K1 w - - 0 1', 'e4c3', 'moves your knight to safety'],
     ['6k1/5ppp/2n5/8/8/5B2/5PPP/6K1 w - - 0 1', 'f3c6', 'wins the knight for free'],
@@ -98,6 +99,29 @@ describe('reasons', () => {
       ['2bk3r/3p2b1/2p1P1p1/7p/1BP3n1/PP3Q2/5PPP/R1N2RK1 w - - 1 30', 'b4a5']
     ])
       expect((await judge(engine, fen, await study(engine, fen), uci)).why).not.toContain('safe');
+  });
+});
+
+describe('why the better move is better', () => {
+  const compared = (fen: string, mine: string, better: string, slip = false) => whyBetter(fen, mine, better, reasonFor(fen, better), reasonFor(fen, mine), slip);
+  it('compares the two squares when both moves bring out the same bishop', async () => {
+    const advice = await coach('d4 Nf6 Nf3 d6 Nc3 d5', 'c1e3');
+    expect(advice).toMatchObject({ grade: 'good', betterMove: 'c1f4' });
+    expect(advice.reason).toBe('On e3 it shuts in your e2 pawn and other bishop. From f4 it reaches 9 squares, not 5.');
+  });
+  it('does not say the other bishop is shut in when it has another way out', () => {
+    expect(compared('rnbqkbnr/1pp1pppp/p7/3p4/3P4/6P1/PPP1PP1P/RNBQKBNR w KQkq - 0 3', 'c1e3', 'g1f3')).toBe('It brings out a new knight and covers d4 and e5 in the middle. Your bishop on e3 blocks your e2 pawn.');
+  });
+  it('names the pawn that can chase a piece away', () => {
+    expect(compared('r2qkbnr/ppp1p1pp/2n5/3p1p1b/5P2/P5PP/1PPPP1B1/RNBQK1NR w KQkq - 0 6', 'b1c3', 'g1f3')).toBe('It brings out a new knight and clears the way to castle. Your knight on c3 can be chased away by a pawn moving to d4.');
+  });
+  it('counts the middle squares', () => {
+    expect(compared(after('e4 e5'), 'g1h3', 'g1f3')).toBe('From f3 it covers two of the four middle squares. From h3 it covers none.');
+  });
+  it('says nothing rather than repeat what the move played did too', () => {
+    const fen = 'r1bq1r1k/6bp/1p6/pP2npp1/P3p3/2P2P2/R3Q1BP/1NB2RK1 w - - 0 22';
+    expect(compared(fen, 'f1d1', 'a2d2')).toBeNull();
+    expect(compared(fen, 'f1d1', 'a2d2', true)).toBe('It attacks their queen on d8.');
   });
 });
 

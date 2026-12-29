@@ -85,11 +85,33 @@ function newTarget(chess: Chess, position: Chess, move: Move): Square | null {
   return targets[0]?.square ?? null;
 }
 
+/** The squares that the piece on `square` covers. */
+export function covers(chess: Chess, square: Square, color: Color): Square[] {
+  const found: Square[] = [];
+  for (const file of 'abcdefgh') for (let row = 1; row <= 8; row++) if (chess.attackers((file + row) as Square, color).includes(square)) found.push((file + row) as Square);
+  return found;
+}
+
 /** How many squares the piece on `square` covers. */
-function reach(chess: Chess, square: Square, color: Color): number {
-  let count = 0;
-  for (const file of 'abcdefgh') for (let row = 1; row <= 8; row++) if (chess.attackers((file + row) as Square, color).includes(square)) count++;
-  return count;
+export const reach = (chess: Chess, square: Square, color: Color): number => covers(chess, square, color).length;
+
+/** Which of the four middle squares it covers. */
+export const middleCovered = (chess: Chess, square: Square, color: Color): Square[] => covers(chess, square, color).filter(s => /[de][45]/.test(s));
+
+/** Nothing stands between the king and a rook that may still castle. */
+const mayCastle = (chess: Chess, color: Color): boolean => {
+  const row = color === 'w' ? '1' : '8';
+  const rights = chess.getCastlingRights(color);
+  const empty = (files: string) => [...files].every(f => !chess.get((f + row) as Square));
+  return (rights.k && empty('fg')) || (rights.q && empty('bcd'));
+};
+
+/** What a knight or bishop does from its first square. Follows "brings out a new knight". */
+function firstJob(chess: Chess, position: Chess, move: Move): string {
+  if (captureGain(position, move.to) > 0) return '';
+  if (!mayCastle(chess, move.color) && mayCastle(position, move.color)) return ' and clears the way to castle';
+  const middle = middleCovered(position, move.to, move.color);
+  return middle.length ? ` and covers ${middle.join(' and ')} in the middle` : '';
 }
 
 /** Taking back on the square where they just captured: what the whole trade came to, or null if the piece they took isn't known. */
@@ -99,7 +121,7 @@ export function takingBack(chess: Chess, move: Move, last?: LastMove): { net: nu
 }
 
 /** A teammate that they attack at least as often as we guard it, and that this move guards once more. */
-function newGuard(chess: Chess, position: Chess, move: Move): Square | null {
+export function newGuard(chess: Chess, position: Chess, move: Move): Square | null {
   const them = other(move.color);
   const found = position
     .board()
@@ -216,7 +238,7 @@ function plainReason(fen: string, uci: string, winning: boolean, last?: LastMove
   if (idea) return say(idea.kind, idea.text);
   const target = newTarget(chess, position, move);
   if (target) return say('attack', `attacks their ${NAME[position.get(target)!.type]} on ${target}`);
-  if (chess.moveNumber() <= 12 && atHome(chess, me).includes(move.from)) return say('develop', `brings out a new ${NAME[move.piece]}`);
+  if (chess.moveNumber() <= 12 && atHome(chess, me).includes(move.from)) return say('develop', `brings out a new ${NAME[move.piece]}${firstJob(chess, position, move)}`);
   if (takesCentre(chess, move)) {
     const wing = move.from[0] === 'e' ? 'f' : 'c';
     const row = me === 'w' ? '1' : '8';
