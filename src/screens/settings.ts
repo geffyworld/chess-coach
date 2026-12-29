@@ -23,6 +23,7 @@ export class SettingsScreen implements Screen {
       store.saveSettings({ ...store.settings(), sound: value === 'On' });
       unlockSound();
       play('move');
+      play('right');
     }
     if (action === 'ask-erase') this.erasing = true;
     if (action === 'cancel') this.erasing = false;

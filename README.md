@@ -11,6 +11,7 @@ A private chess coach for a new player. You play a beatable opponent, and after 
 - `src/plan.ts` decides what to do today, which habit to work on and when to suggest less help or another opponent. `src/store.ts` saves progress and brings mistakes back after 1, 3 and 7 days.
 - `src/lessons.ts` holds the lessons, and `src/finish.ts` the won positions to finish. `src/puzzles.json` holds the drill positions, which come from practice games: `scripts/make-puzzles.ts` finds them and `scripts/merge-puzzles.ts` joins the results. The first six positions of each kind are kept for check-ups, and `src/drills.ts` reserves six more like them.
 - `src/screens/` holds one file per screen, and `src/main.ts` switches between them.
+- `src/synth.ts` draws every sound as a wave, and `src/sound.ts` decides when each one plays. There are no sound files.
 - `src/sw.js` keeps the app working without a connection.
 - Everything is saved in the browser on your device only. Settings can save and load a backup file.
 

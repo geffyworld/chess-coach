@@ -83,7 +83,7 @@ abstract class Work implements Screen {
       this.at++;
       if (this.over) {
         this.finish();
-        play('right');
+        play('done');
       } else this.exercise = this.open();
       toTop();
     }

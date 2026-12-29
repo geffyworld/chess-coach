@@ -7,7 +7,7 @@ import { preferQueen } from '../coach.ts';
 import { FINISHES, letOut, stepOf, teachingMove, type Finish } from '../finish.ts';
 import { icon } from '../icons.ts';
 import { LEVELS, opponentMove } from '../opponent.ts';
-import { play } from '../sound.ts';
+import { play, playMove } from '../sound.ts';
 import { store } from '../store.ts';
 import { button, link, plural, put, tell, topRow, type App, type Screen } from '../ui.ts';
 
@@ -73,6 +73,7 @@ export class FinishScreen implements Screen {
     }
     if (action === 'back' && (this.state === 'mine' || this.state === 'drawn') && this.moves.length) {
       this.turnId++;
+      play('back');
       do {
         this.chess.undo();
         this.moves.pop();
@@ -136,7 +137,8 @@ export class FinishScreen implements Screen {
   }
 
   private push(uci: string): void {
-    play(playUci(this.chess, uci).captured ? 'capture' : 'move');
+    const move = playUci(this.chess, uci);
+    playMove(move, this.chess, { theirs: move.color === 'b' });
     this.moves.push(uci);
   }
 
@@ -150,6 +152,7 @@ export class FinishScreen implements Screen {
     playUci(ahead, uci);
     if (ahead.isStalemate()) {
       this.warning = 'Careful, that would be stalemate. They would have no legal move, and the game would be a draw.';
+      play('slip');
       return this.app.redraw();
     }
     // The coach never scolds you for its own move.
@@ -174,8 +177,13 @@ export class FinishScreen implements Screen {
       this.state = 'won';
       store.addFinish(finish.id, this.used);
       play('win');
-    } else if (chess.isGameOver()) this.state = 'drawn';
-    else if (this.used >= finish.limit && chess.turn() === 'w') this.state = 'late';
+    } else if (chess.isGameOver()) {
+      this.state = 'drawn';
+      play(chess.isCheckmate() ? 'loss' : 'draw');
+    } else if (this.used >= finish.limit && chess.turn() === 'w') {
+      this.state = 'late';
+      play('draw');
+    }
     else return false;
     store.didFinish(finish.id);
     this.app.redraw();

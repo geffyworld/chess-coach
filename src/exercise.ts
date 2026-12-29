@@ -7,7 +7,7 @@ import { judge, study } from './coach.ts';
 import { puzzleAt, unlabelled, type Puzzle, type PuzzleId } from './drills.ts';
 import type { Engine } from './engine.ts';
 import type { Step } from './lessons.ts';
-import { play } from './sound.ts';
+import { play, playMove } from './sound.ts';
 import type { Mistake, Note } from './store.ts';
 
 export interface Task {
@@ -136,6 +136,10 @@ export class Exercise {
     if (this.task.kind === 'tap' && value !== 'none' && new Chess(this.task.fen).get(value as never) === undefined) return;
     this.chosen = value;
     this.tries++;
+    if (this.task.kind === 'move') {
+      const chess = new Chess(this.task.fen);
+      playMove(playUci(chess, value), chess);
+    }
     let right = this.task.answers.includes(value);
     if (this.task.judge && !right) {
       this.state = 'checking';
@@ -148,8 +152,8 @@ export class Exercise {
       }
     } else if (right) this.why = this.task.why;
     this.state = right ? 'right' : 'wrong';
-    if (this.task.silent) play('move');
-    else play(right ? 'right' : 'wrong');
+    if (!this.task.silent) play(right ? 'right' : 'wrong');
+    else if (this.task.kind !== 'move') play('move');
     this.changed();
   }
 
