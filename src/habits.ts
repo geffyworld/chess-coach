@@ -1,7 +1,7 @@
 import type { DrillId } from './drills.ts';
 
 export type HabitId =
-  | 'threat' | 'guard' | 'forcing' | 'count' | 'develop' | 'king' | 'fork' | 'pin' | 'air' | 'trade' | 'endgame' | 'finish';
+  | 'threat' | 'guard' | 'forcing' | 'count' | 'develop' | 'king' | 'fork' | 'pin' | 'behind' | 'air' | 'trade' | 'endgame' | 'finish';
 
 export interface Habit {
   name: string;
@@ -24,6 +24,7 @@ export const HABITS: Record<HabitId, Habit> = {
   king: { name: 'Hide the king', line: 'Castle early, sleep well', ask: 'Is your king safe yet?', lesson: 'opening', drill: 'mixed', practise: 'lesson' },
   fork: { name: 'Hit two things', line: 'One move, two targets', ask: 'Can one move attack two things?', lesson: 'fork', drill: 'fork' },
   pin: { name: 'Spot the pin', line: 'Pinned pieces are stuck', ask: 'Is a piece stuck?', lesson: 'pin', drill: 'pin' },
+  behind: { name: 'Look along the lines', line: 'Look behind the piece', ask: 'What stands behind their piece?', lesson: 'skewer', drill: 'mixed', practise: 'lesson' },
   air: { name: 'Give the king air', line: 'Open a window', ask: 'Can your king get out?', lesson: 'backrank', drill: 'mate' },
   trade: { name: 'Trade when ahead', line: 'Up pieces? Swap pieces', ask: 'Ahead? Can you swap?', lesson: 'ahead', drill: 'count' },
   endgame: { name: 'Use the king at the end', line: 'King up, pawns go', ask: 'Can your king step up?', lesson: 'endgame', drill: 'mixed', practise: 'finish' },

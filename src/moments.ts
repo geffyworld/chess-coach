@@ -11,7 +11,7 @@ const mateFirst = (a: Note, b: Note) => Number(!!b.advice.missedMate) - Number(!
 /** Past the usual number, only a slip that cost this much winning chance is worth adding. */
 const BIG = 25;
 /** Habits that mean you spotted something, not only that you followed a routine. */
-const FINDS: HabitId[] = ['forcing', 'fork', 'pin', 'guard', 'threat', 'air', 'count'];
+const FINDS: HabitId[] = ['forcing', 'fork', 'pin', 'behind', 'guard', 'threat', 'air', 'count'];
 /** The same piece left in the same danger this many plies apart is one story. */
 const SAME_STORY = 12;
 
