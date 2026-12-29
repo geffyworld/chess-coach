@@ -1,5 +1,6 @@
 /* Plays the app's sounds. src/synth.ts draws them. */
 import type { Chess, Move } from 'chess.js';
+import { moveTime } from './look.ts';
 import { store } from './store.ts';
 import { draw, type Sound } from './synth.ts';
 import { calm } from './ui.ts';
@@ -14,7 +15,7 @@ const ROOM: Record<Sound, number> = {
 const BOARD: Sound[] = ['move', 'reply', 'capture', 'castle', 'back'];
 const CUES: Sound[] = ['check', 'slip', 'right', 'wrong', 'promote', 'done', 'win', 'loss', 'draw'];
 /** Their pieces glide to their square. The sound belongs to the moment they arrive. */
-const GLIDE = 0.15;
+const glide = () => (moveTime() / 1000) * 0.68;
 
 let audio: AudioContext | null = null;
 const drawn = new Map<string, AudioBuffer>();
@@ -80,7 +81,7 @@ export function play(sound: Sound, delay = 0): void {
 export function playMove(move: Move, after: Chess, { theirs = false } = {}): void {
   if (!audio) return;
   const castled = move.isKingsideCastle() || move.isQueensideCastle();
-  play(move.captured ? 'capture' : castled ? 'castle' : theirs ? 'reply' : 'move', theirs && !calm() ? GLIDE : 0);
+  play(move.captured ? 'capture' : castled ? 'castle' : theirs ? 'reply' : 'move', theirs && !calm() ? glide() : 0);
   if (after.isCheckmate()) return;
   if (move.promotion) play('promote');
   else if (after.isCheck()) play('check');

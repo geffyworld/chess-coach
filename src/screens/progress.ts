@@ -1,5 +1,6 @@
 import { HABITS } from '../habits.ts';
 import { habitIcon } from '../icons.ts';
+import { pieceSrc } from '../look.ts';
 import { LESSONS } from '../lessons.ts';
 import { LEVELS } from '../opponent.ts';
 import { amount, checkupDue, focus, givenAway, practice, scores, stuckHabits, windowOf } from '../plan.ts';
@@ -71,7 +72,7 @@ export class ProgressScreen implements Screen {
           ? `<section><h2>Recent games</h2><ul class="games">${games
               .slice(0, 12)
               .map(
-                g => `<li><img src="pieces/${g.me}k.svg" alt="You played ${g.me === 'w' ? 'White' : 'Black'}"><b class="${g.result}">${SHORT[g.result]}</b><span>${LEVELS[g.level].who}</span><span>${date(g.id)}</span><span>${g.dropped === undefined ? '' : g.dropped ? `${g.dropped} given away` : 'None given away'}</span>${link(`review/${encodeURIComponent(g.id)}`, 'Review', 'plain', 'eye')}</li>`
+                g => `<li><img src="${pieceSrc(`${g.me}k`)}" alt="You played ${g.me === 'w' ? 'White' : 'Black'}"><b class="${g.result}">${SHORT[g.result]}</b><span>${LEVELS[g.level].who}</span><span>${date(g.id)}</span><span>${g.dropped === undefined ? '' : g.dropped ? `${g.dropped} given away` : 'None given away'}</span>${link(`review/${encodeURIComponent(g.id)}`, 'Review', 'plain', 'eye')}</li>`
               )
               .join('')}</ul></section>`
           : ''

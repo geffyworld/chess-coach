@@ -1,0 +1,852 @@
+/* The colours of every theme, the boards and the page patterns. src/look.ts names them.
+   Each choice is an attribute, on the page itself or on a small sample in Settings. `--blue` is the theme's main colour, whatever it is. */
+
+:root,
+[data-theme] {
+  color-scheme: light;
+  --ink: #14233b;
+  --soft: #51617a;
+  --nav: #14233b;
+  --nav-ink: #fff;
+  --rail: #22344f;
+  --page: #e6eef7;
+  --card: #fff;
+  --line: #c9d6e5;
+  --edge: #8396b0;
+  --fill: #cfdceb;
+  --blue: #2456e6;
+  --on: #fff;
+  --track: #14233b;
+  --red: #c9401b;
+  --red-soft: #f3b9a6;
+  --red-pale: #f8d3c6;
+  --amber: #a56200;
+  --amber-soft: #efd09a;
+  --green: #1d7a55;
+  --green-pale: #d6eee2;
+  /* Behind a small picture of a piece. */
+  --chip: transparent;
+}
+[data-theme] {
+  --scene: color-mix(in srgb, var(--ink) 9%, var(--page));
+}
+
+/* Light themes */
+[data-theme='meadow'] {
+  --ink: #1d3322;
+  --soft: #4d6352;
+  --nav: #23492f;
+  --rail: #305c3d;
+  --page: #e6f0dc;
+  --line: #cbdcbd;
+  --edge: #7f9a78;
+  --fill: #d0e2c2;
+  --blue: #2f7a3a;
+  --track: #1d3322;
+  --green: #1a7a68;
+}
+[data-theme='coast'] {
+  --ink: #0f3340;
+  --soft: #466672;
+  --nav: #0d4a5c;
+  --rail: #195e72;
+  --page: #dff1f2;
+  --line: #bddcdf;
+  --edge: #729aa3;
+  --fill: #c4e2e5;
+  --blue: #00758c;
+  --track: #0f3340;
+}
+[data-theme='palace'] {
+  --ink: #1f2b28;
+  --soft: #56645f;
+  --nav: #1f4a3d;
+  --rail: #2d5c4e;
+  --page: #ecefed;
+  --line: #d2dad6;
+  --edge: #86968f;
+  --fill: #d9e2de;
+  --blue: #23705a;
+  --track: #1f2b28;
+}
+[data-theme='blossom'] {
+  --ink: #43203a;
+  --soft: #7a5470;
+  --nav: #6d2a58;
+  --rail: #823b6b;
+  --page: #fbe8f0;
+  --line: #efcadb;
+  --edge: #b283a0;
+  --fill: #f3d2e1;
+  --blue: #b8327d;
+  --track: #43203a;
+}
+[data-theme='sunset'] {
+  --ink: #3f2230;
+  --soft: #7a5358;
+  --nav: #54263f;
+  --rail: #6c3650;
+  --page: #ffe6d3;
+  --line: #f3ccb1;
+  --edge: #b98a7a;
+  --fill: #fad3b8;
+  --blue: #b8461f;
+  --track: #3f2230;
+  --red: #b3243c;
+}
+[data-theme='clear'] {
+  --ink: #000;
+  --soft: #333;
+  --nav: #000;
+  --rail: #2b2b2b;
+  --page: #ededed;
+  --line: #8a8a8a;
+  --edge: #333;
+  --fill: #cfcfcf;
+  --blue: #0038c7;
+  --track: #000;
+  --red: #a81500;
+  --amber: #7a4700;
+  --green: #00603a;
+}
+
+/* Dark themes: the bright colours carry dark words. */
+[data-theme='midnight'],
+[data-theme='club'],
+[data-theme='final'],
+[data-theme='library'],
+[data-theme='arcade'] {
+  color-scheme: dark;
+  --red: #ff9073;
+  --red-soft: #8a4634;
+  --red-pale: #5a2f29;
+  --amber: #f0b04a;
+  --amber-soft: #7d5a22;
+  --green: #5fcf9d;
+  --green-pale: #1f4d3e;
+  --track: #0007;
+}
+[data-theme='midnight'] {
+  --ink: #e8eefa;
+  --soft: #a5b4cf;
+  --nav: #0a1222;
+  --rail: #18243c;
+  --page: #111b30;
+  --card: #1d2a45;
+  --line: #33425f;
+  --edge: #64769a;
+  --fill: #2f3f5e;
+  --blue: #7fabff;
+  --on: #0a1530;
+  --chip: #8395b4;
+}
+[data-theme='club'] {
+  --ink: #f3ecd9;
+  --soft: #b5c2ad;
+  --nav: #0b1f18;
+  --rail: #17352a;
+  --page: #14302a;
+  --card: #1f4238;
+  --line: #356053;
+  --edge: #6f9383;
+  --fill: #30594c;
+  --blue: #e6bc62;
+  --on: #2a1c00;
+  --green: #7fd6a2;
+  --chip: #a98a62;
+}
+[data-theme='final'] {
+  --ink: #f5f0e4;
+  --soft: #b9b3a5;
+  --nav: #101013;
+  --rail: #232328;
+  --page: #1b1b20;
+  --card: #2a2a31;
+  --line: #44444d;
+  --edge: #83807a;
+  --fill: #3d3d45;
+  --blue: #e9c46a;
+  --on: #2a1e00;
+  --chip: #a39c8e;
+}
+[data-theme='library'] {
+  --ink: #f8ebdc;
+  --soft: #ccb29b;
+  --nav: #22110b;
+  --rail: #3b2118;
+  --page: #351f17;
+  --card: #4b2d22;
+  --line: #6d4738;
+  --edge: #a57d69;
+  --fill: #62402f;
+  --blue: #f2a65a;
+  --on: #2c1300;
+  --red: #ff9c85;
+  --red-pale: #74302a;
+  --chip: #c39a77;
+}
+[data-theme='arcade'] {
+  --ink: #f3eaff;
+  --soft: #b9a7d9;
+  --nav: #130822;
+  --rail: #26123f;
+  --page: #1d0e33;
+  --card: #2d1a4b;
+  --line: #4a3170;
+  --edge: #8568b3;
+  --fill: #43296a;
+  --blue: #35d9f5;
+  --on: #04222b;
+  --chip: #8a76ad;
+}
+
+/* The main colour, when it isn't the theme's own. */
+[data-tone='light'] {
+  --on-pick: #fff;
+}
+[data-tone='dark'] {
+  --on-pick: #101422;
+}
+html:is([data-accent='blue'], [data-accent='teal'], [data-accent='green'], [data-accent='gold'], [data-accent='orange'], [data-accent='pink'], [data-accent='violet']) {
+  --blue: var(--pick);
+  --on: var(--on-pick);
+}
+[data-accent='blue'] {
+  --pick: #2456e6;
+}
+[data-accent='teal'] {
+  --pick: #00748a;
+}
+[data-accent='green'] {
+  --pick: #2b7a35;
+}
+[data-accent='gold'] {
+  --pick: #8a6400;
+}
+[data-accent='orange'] {
+  --pick: #b84a10;
+}
+[data-accent='pink'] {
+  --pick: #c02a76;
+}
+[data-accent='violet'] {
+  --pick: #7440c9;
+}
+[data-tone='dark'] [data-accent='blue'],
+[data-tone='dark'][data-accent='blue'] {
+  --pick: #7fabff;
+}
+[data-tone='dark'] [data-accent='teal'],
+[data-tone='dark'][data-accent='teal'] {
+  --pick: #4fd6e0;
+}
+[data-tone='dark'] [data-accent='green'],
+[data-tone='dark'][data-accent='green'] {
+  --pick: #86d977;
+}
+[data-tone='dark'] [data-accent='gold'],
+[data-tone='dark'][data-accent='gold'] {
+  --pick: #f0c659;
+}
+[data-tone='dark'] [data-accent='orange'],
+[data-tone='dark'][data-accent='orange'] {
+  --pick: #ffa75e;
+}
+[data-tone='dark'] [data-accent='pink'],
+[data-tone='dark'][data-accent='pink'] {
+  --pick: #ff93c6;
+}
+[data-tone='dark'] [data-accent='violet'],
+[data-tone='dark'][data-accent='violet'] {
+  --pick: #bf9bff;
+}
+
+/* Boards. A photo covers the plain squares. The letters and numbers have one colour for each kind of square. */
+:root,
+[data-board] {
+  --photo: linear-gradient(#0000, #0000);
+  --light: #edf2f8;
+  --dark: #8fa9c6;
+  --on-light: #22344f;
+  --on-dark: #22344f;
+  --rim: #22344f;
+  --dot: radial-gradient(#14233b66 20%, transparent 21%);
+  --take: radial-gradient(transparent 0 78%, #14233b59 79%);
+}
+[data-board='walnut'] {
+  --photo: url('/boards/walnut.webp');
+  --light: #dfbd8a;
+  --dark: #7c5133;
+  --on-light: #5a3520;
+  --on-dark: #fbe8c8;
+  --rim: #43281a;
+}
+[data-board='cherry'] {
+  --photo: url('/boards/cherry.webp');
+  --light: #e7cda9;
+  --dark: #9b422a;
+  --on-light: #7c2e1d;
+  --on-dark: #ffe9d2;
+  --rim: #54190f;
+}
+[data-board='driftwood'] {
+  --photo: url('/boards/driftwood.webp');
+  --light: #d9d6cd;
+  --dark: #798786;
+  --on-light: #3a4645;
+  --on-dark: #fff;
+  --rim: #45504f;
+}
+[data-board='marble'] {
+  --photo: url('/boards/marble.webp');
+  --light: #e5e6e3;
+  --dark: #396e5a;
+  --on-light: #1f4a3b;
+  --on-dark: #f1f7f4;
+  --rim: #1c3f33;
+}
+[data-board='onyx'] {
+  --photo: url('/boards/onyx.webp');
+  --light: #d8d3ca;
+  --dark: #4a4c53;
+  --on-light: #34353c;
+  --on-dark: #f6e3b4;
+  --rim: #1e1f25;
+}
+[data-board='slate'] {
+  --photo: url('/boards/slate.webp');
+  --light: #b2bcc4;
+  --dark: #596a78;
+  --on-light: #26333d;
+  --on-dark: #f0f5f9;
+  --rim: #2b3843;
+}
+[data-board='felt'] {
+  --photo: url('/boards/felt.webp');
+  --light: #eae9d6;
+  --dark: #4e8d5a;
+  --on-light: #25532f;
+  --on-dark: #fff;
+  --rim: #5a3a22;
+}
+[data-board='green'] {
+  --light: #f0f1dc;
+  --dark: #6b9b5e;
+  --on-light: #2c5423;
+  --on-dark: #14300e;
+  --rim: #2f5226;
+}
+[data-board='sea'] {
+  --light: #e4f4f3;
+  --dark: #5fa9b5;
+  --on-light: #0f4a57;
+  --on-dark: #06323d;
+  --rim: #0f4a57;
+}
+[data-board='sand'] {
+  --light: #fff1dc;
+  --dark: #e0a36c;
+  --on-light: #6b3a17;
+  --on-dark: #4a250b;
+  --rim: #7a4520;
+}
+[data-board='rose'] {
+  --light: #fff0f5;
+  --dark: #dd9db8;
+  --on-light: #6d2a4c;
+  --on-dark: #4c1833;
+  --rim: #7d3459;
+}
+[data-board='lilac'] {
+  --light: #f3eefb;
+  --dark: #a894cf;
+  --on-light: #46307a;
+  --on-dark: #2a1955;
+  --rim: #46307a;
+}
+[data-board='grey'] {
+  --light: #fff;
+  --dark: #a9a9a9;
+  --on-light: #000;
+  --on-dark: #000;
+  --rim: #000;
+}
+[data-board='night'] {
+  --light: #9c86c9;
+  --dark: #57408a;
+  --on-light: #24104a;
+  --on-dark: #eadfff;
+  --rim: #241043;
+}
+/* Dark squares need a dot with a light edge. */
+[data-board='walnut'],
+[data-board='cherry'],
+[data-board='onyx'],
+[data-board='slate'],
+[data-board='marble'],
+[data-board='felt'],
+[data-board='night'] {
+  --dot: radial-gradient(#101826a6 19%, #ffffff8c 21% 25%, transparent 26%);
+  --take: radial-gradient(transparent 0 76%, #ffffff8c 77% 79%, #101826a6 80%);
+}
+/* chessground names the squares of the right-hand column, and the numbers here are on the left. */
+.cg-wrap .files .coord-dark,
+.cg-wrap .ranks .coord-light {
+  color: var(--on-dark);
+}
+/* Arrows keep a light edge where the squares are as strong as they are. */
+:is([data-board='walnut'], [data-board='cherry'], [data-board='night'], [data-board='onyx']) .cg-shapes {
+  filter: drop-shadow(0 0 1.5px #fff);
+}
+[data-coords='off'] coords {
+  display: none;
+}
+[data-dots='off'] cg-board square.move-dest {
+  background: none;
+}
+
+/* The colour of the last move */
+:root,
+[data-last='yellow'] {
+  --last: #ffd25799;
+}
+[data-last='blue'] {
+  --last: #3f8cff80;
+}
+[data-last='green'] {
+  --last: #58d06a8c;
+}
+[data-last='orange'] {
+  --last: #ff8a2b94;
+}
+[data-last='pink'] {
+  --last: #ff6fb58c;
+}
+[data-last='none'] {
+  --last: transparent;
+}
+
+/* The frame lies outside the board, so that the squares keep their size. */
+[data-frame='thin'] .boardbox {
+  --frame: 0 0 0 4px var(--rim);
+}
+[data-frame='wide'] .boardbox {
+  --frame: inset 0 0 0 1px #0004, 0 0 0 9px var(--rim), 0 0 0 10px #ffffff2e, 0 8px 22px 6px #0003;
+}
+.boardbox cg-board {
+  box-shadow: var(--frame, none);
+}
+
+/* Page patterns. A mask gives the shape and the theme gives the colour, so every pattern goes with every theme. */
+body::before,
+.sample.page-like::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--scene);
+  -webkit-mask: var(--mask) var(--mask-at, 0 0) / var(--mask-size) var(--mask-repeat, repeat);
+  mask: var(--mask) var(--mask-at, 0 0) / var(--mask-size) var(--mask-repeat, repeat);
+  pointer-events: none;
+}
+.sample.page-like::before {
+  position: absolute;
+  z-index: 0;
+}
+[data-scene] {
+  --zoom: 1;
+  --mask-at: 0 0;
+  --mask-repeat: repeat;
+}
+:root,
+[data-scene='plain'] {
+  --mask: linear-gradient(#0000, #0000);
+  --mask-size: 100% 100%;
+}
+[data-scene='glow'] {
+  --mask: radial-gradient(90% 80% at 85% 0, #000, #0000 70%), radial-gradient(80% 70% at 10% 100%, #000, #0000 70%);
+  --mask-size: 100% 100%;
+}
+[data-scene='pieces'] {
+  --mask: url('/scenes/pieces.webp');
+  --mask-size: calc(480px * var(--zoom));
+}
+[data-scene='checks'] {
+  --mask: conic-gradient(#000 25%, #0000 0 50%, #000 0 75%, #0000 0);
+  --mask-size: calc(144px * var(--zoom)) calc(144px * var(--zoom));
+}
+[data-scene='table'] {
+  --mask: url('/scenes/table.webp');
+  --mask-size: cover;
+}
+[data-scene='contours'] {
+  --mask: url('/scenes/contours.webp');
+  --mask-size: calc(620px * var(--zoom));
+}
+[data-scene='dots'] {
+  --mask: radial-gradient(#000 26%, #0000 29%);
+  --mask-size: calc(34px * var(--zoom)) calc(34px * var(--zoom));
+}
+[data-scene='stripes'] {
+  --mask: repeating-linear-gradient(135deg, #000 0 calc(26px * var(--zoom)), #0000 0 calc(52px * var(--zoom)));
+  --mask-size: 100% 100%;
+}
+[data-scene='rays'] {
+  --mask: repeating-conic-gradient(from 0deg at 50% 108%, #000 0 6deg, #0000 0 12deg);
+  --mask-size: 100% 100%;
+}
+[data-scene='waves'] {
+  --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='44'%3E%3Cpath d='M-60 22C-40 42-20 42 0 22S40 2 60 22 100 42 120 22 160 2 180 22' fill='none' stroke='%23000' stroke-width='5'/%3E%3C/svg%3E");
+  --mask-size: calc(120px * var(--zoom)) calc(44px * var(--zoom));
+}
+[data-scene='hills'] {
+  --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 700' preserveAspectRatio='none'%3E%3Cpath d='M0 260C200 120 380 60 600 190s420 170 620 40 280-120 380-60v530H0z' fill-opacity='.45'/%3E%3Cpath d='M0 430c220-120 420-90 640 10s460 90 620-20 260-80 340-50v330H0z' fill-opacity='.5'/%3E%3Cpath d='M0 590c260-90 520-70 800 0s560 40 800-50v160H0z'/%3E%3C/svg%3E");
+  --mask-at: 0 100%;
+  --mask-size: 100% 78%;
+  --mask-repeat: no-repeat;
+}
+[data-scene='stars'] {
+  --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg%3E%3Ccircle cx='40' cy='60' r='2'/%3E%3Ccircle cx='130' cy='24' r='1.4'/%3E%3Ccircle cx='210' cy='96' r='2.6'/%3E%3Ccircle cx='330' cy='50' r='1.6'/%3E%3Ccircle cx='392' cy='140' r='2'/%3E%3Ccircle cx='84' cy='170' r='1.5'/%3E%3Ccircle cx='280' cy='190' r='1.8'/%3E%3Ccircle cx='24' cy='262' r='2.3'/%3E%3Ccircle cx='190' cy='280' r='1.4'/%3E%3Ccircle cx='360' cy='268' r='1.4'/%3E%3Ccircle cx='112' cy='352' r='2'/%3E%3Ccircle cx='246' cy='384' r='2.2'/%3E%3Ccircle cx='330' cy='346' r='1.5'/%3E%3Cpath d='M160 170l3.5 11.500 11.500 3.500-11.500 3.500-3.500 11.500-3.500-11.500-11.500-3.500 11.500-3.500zM380 380l2.500 8 8 2.500-8 2.500-2.500 8-2.500-8-8-2.500 8-2.500zM300 110l2 7 7 2-7 2-2 7-2-7-7-2 7-2z'/%3E%3C/g%3E%3C/svg%3E");
+  --mask-size: calc(420px * var(--zoom)) calc(420px * var(--zoom));
+}
+/* Thin shapes need a stronger colour to be seen. */
+[data-scene='stars'],
+[data-scene='contours'] {
+  --scene: color-mix(in srgb, var(--ink) 20%, var(--page));
+}
+html[data-scene='stars'][data-tone='dark'] {
+  --scene: color-mix(in srgb, var(--ink) 34%, var(--page));
+}
+
+/* Black pieces would sink into a dark card. */
+[data-tone='dark'] :is(.moves, .games, .you, .pick, .dot) img[src*='pieces/'] {
+  border-radius: 20%;
+  background: var(--chip);
+}
+
+/* Samples in Settings */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 18px;
+  background: var(--fill);
+}
+.tabs button {
+  min-width: 104px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  font-weight: 700;
+}
+.tabs [aria-pressed='true'] {
+  background: var(--card);
+  box-shadow: 0 1px 3px #0003;
+}
+.look {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 28px;
+  align-items: start;
+}
+.settings [hidden] {
+  display: none !important;
+}
+.look .shown {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 18px;
+}
+.look .shown .boardbox {
+  width: round(down, min(100%, 100dvh - 260px), 8px);
+  justify-self: center;
+}
+.look .shown .row {
+  justify-content: center;
+}
+.look .choices,
+.other {
+  display: grid;
+  gap: 18px;
+}
+.other {
+  width: 100%;
+  max-width: 760px;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 14px 12px;
+}
+.samples.big {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+.samples.eight {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.samples.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.samples:is(.eight, .six) {
+  column-gap: 4px;
+}
+.samples:is(.eight, .six) button {
+  font-size: 0.9rem;
+}
+.samples button {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  justify-items: center;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  font-size: 0.97rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform var(--t1) ease-out;
+}
+.samples button:active {
+  transform: scale(0.97);
+}
+.sample {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--edge);
+  isolation: isolate;
+}
+/* The ring lies on top of the sample, with a gap in the colour of the card. */
+.sample::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--ring-edge);
+}
+.samples {
+  --ring: var(--blue);
+  --ring-gap: var(--card);
+  --ring-edge: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+[aria-pressed='true'] > .sample::after {
+  box-shadow: inset 0 0 0 4px var(--ring), inset 0 0 0 6px var(--ring-gap);
+}
+.samples [aria-pressed='true'] {
+  color: var(--ring);
+}
+.squares {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* `--wide` and `--high` say how many squares fit. */
+  background: var(--photo) 0 0 / calc(800% / var(--wide)) calc(800% / var(--high)), conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / calc(200% / var(--wide)) calc(200% / var(--high));
+}
+.board-sample {
+  --wide: 4;
+  --high: 2;
+  height: auto;
+  aspect-ratio: 2;
+}
+.piece-sample {
+  --wide: 2;
+  --high: 1;
+  height: auto;
+  aspect-ratio: 2;
+}
+.piece-sample img {
+  position: relative;
+  width: 50%;
+}
+.page-like {
+  background: var(--page);
+}
+.scene-sample {
+  height: 88px;
+}
+.scene-sample,
+.theme-sample {
+  --zoom: 0.4;
+}
+.samples .page-like[data-scene='stars'] {
+  --zoom: 0.6;
+}
+.theme-sample {
+  height: 104px;
+  color: var(--ink);
+}
+.theme-sample i {
+  position: absolute;
+  z-index: 1;
+}
+.theme-sample .bar {
+  inset: 0 auto 0 0;
+  width: 17px;
+  background: var(--nav);
+}
+.theme-sample .squares {
+  --wide: 4;
+  --high: 4;
+  top: 20px;
+  left: 29px;
+  width: 64px;
+  height: 64px;
+  border-radius: 7px;
+}
+.theme-sample .squares img {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+}
+.theme-sample .squares img:first-child {
+  top: 0;
+  right: 0;
+}
+.theme-sample .squares img:last-child {
+  bottom: 0;
+  left: 0;
+}
+.theme-sample .words {
+  top: 20px;
+  right: 12px;
+  left: 103px;
+  height: 64px;
+  border-radius: 9px;
+  background: linear-gradient(var(--ink) 0 0) 9px 11px / 62% 6px no-repeat, linear-gradient(var(--soft) 0 0) 9px 24px / 46% 4px no-repeat, var(--card);
+}
+.theme-sample .words::after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  left: 9px;
+  height: 15px;
+  border-radius: 5px;
+  background: var(--blue);
+}
+.colour {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--pick);
+}
+.colour::after {
+  border-radius: 50%;
+}
+.colour.last {
+  background: linear-gradient(var(--last), var(--last)), linear-gradient(90deg, #edf2f8 50%, #8fa9c6 0);
+}
+.settings .picks.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.settings .choices .pick {
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  font-size: 1rem;
+}
+.settings .choices .pair-of {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.settings .pair-of > div {
+  display: grid;
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .look {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  /* The board stays in view above the choices. */
+  .look .shown {
+    top: env(safe-area-inset-top);
+    z-index: 4;
+    grid-template-columns: auto minmax(0, 220px);
+    align-items: center;
+    justify-content: center;
+    gap: 16px 24px;
+    padding: 12px 0;
+    background: var(--page);
+    /* The strip reaches both edges of the screen, without making the page wider. */
+    box-shadow: 0 0 0 100vmax var(--page);
+    clip-path: inset(0 -100vmax);
+  }
+  .look .shown .boardbox {
+    width: 264px;
+  }
+  .look .shown .row {
+    flex-direction: column;
+  }
+  .look .shown coords {
+    font-size: 9px;
+  }
+}
+@media (max-width: 699px) {
+
+  .page.settings > header {
+    flex-wrap: wrap;
+  }
+  .settings .tabs {
+    flex: 1 0 100%;
+  }
+  .settings .choices .picks.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .settings .choices .picks.four {
+    gap: 6px;
+  }
+  .settings .choices .picks.four .pick {
+    font-size: 0.94rem;
+  }
+  .tabs button {
+    flex: 1;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 1rem;
+  }
+  .look .shown {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .look .shown .boardbox {
+    width: 184px;
+  }
+  .look .shown .btn {
+    padding: 6px 10px;
+    font-size: 1rem;
+  }
+  .samples {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+  .samples.big {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .samples.eight {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .samples.six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .settings .choices .pair-of {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}

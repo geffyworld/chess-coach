@@ -7,6 +7,7 @@ import { judge, study } from './coach.ts';
 import { puzzleAt, unlabelled, type Puzzle, type PuzzleId } from './drills.ts';
 import type { Engine } from './engine.ts';
 import type { Step } from './lessons.ts';
+import { pieceSrc } from './look.ts';
 import { play, playMove } from './sound.ts';
 import type { Mistake, Note } from './store.ts';
 
@@ -215,7 +216,7 @@ export class Exercise {
   panel(): string {
     const { task, state, done } = this;
     if (task.kind === 'show') return `<p class="lead">${task.text}</p>`;
-    const you = `<p class="you"><img src="pieces/${task.side}k.svg" alt="">You are ${task.side === 'w' ? 'White' : 'Black'}</p>`;
+    const you = `<p class="you"><img src="${pieceSrc(`${task.side}k`)}" alt="">You are ${task.side === 'w' ? 'White' : 'Black'}</p>`;
     const ask = `${you}<p class="lead ask">${task.text}</p>`;
     const options = task.options
       ? `<div class="options">${task.options
