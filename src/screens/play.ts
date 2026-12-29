@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { material, playUci } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { QUESTIONS, adviceCard, followMoves, headline, played, short, tracker } from '../coach-card.ts';
+import { QUESTIONS, adviceCard, followMoves, headline, mark, played, short, tone, track, tracker } from '../coach-card.ts';
 import { GRADE_NAME, isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
@@ -32,6 +32,8 @@ export class PlayScreen implements Screen {
   /** How many moves the board shows, when looking back. */
   private looking: number | null = null;
   private ending = false;
+  /** The list of all moves is open. Only a phone needs it. */
+  private listing = false;
   private asked = false;
   /** The coach has been checking for long enough to say so. */
   private slow = false;
@@ -64,7 +66,14 @@ export class PlayScreen implements Screen {
   act(action: string, value: string): void {
     const { game } = this;
     const count = game.saved.moves.length;
-    if (action === 'look') this.looking = Number(value) === count ? null : Number(value);
+    const step = (to: number) => (this.looking = to >= count ? null : Math.max(to, 1));
+    if (action === 'look') {
+      step(Number(value));
+      this.listing = false;
+    } else if (action === 'earlier') step((this.looking ?? count) - 1);
+    else if (action === 'later') step((this.looking ?? count) + 1);
+    else if (action === 'list') this.listing = true;
+    else if (action === 'close-list') this.listing = false;
     else if (action === 'now') this.looking = null;
     else if (action === 'ending') this.ending = true;
     else if (action === 'stay') this.ending = false;
@@ -110,7 +119,11 @@ export class PlayScreen implements Screen {
     const { moves, mode, level, me } = game.saved;
     if (!this.board) {
       root.innerHTML = `<div class="stage game"><div class="boardbox"></div><aside aria-label="Coach">
-        <div class="against"></div><section class="card coach yours" aria-live="polite"></section><section class="card coach now" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
+        <div class="against"></div><section class="card coach yours" aria-live="polite"></section><section class="card coach now" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div><dialog class="sheet" aria-label="All moves"></dialog>`;
+      const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
+      sheet.addEventListener('close', () => (this.listing = false));
+      // A tap beside the list closes it.
+      sheet.addEventListener('click', event => event.target === sheet && sheet.close());
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, {
         onMove: uci => {
           this.asked = false;
@@ -136,19 +149,40 @@ export class PlayScreen implements Screen {
     const own = mode === 'own' && game.phase !== 'over';
     // While a piece hangs after a mistake, the count would mislead.
     const points = game.phase === 'over' || game.phase === 'paused' || game.phase === 'judging' ? null : material(this.position(), me);
-    const count = points === null || points === 0 ? '' : `${plural(Math.abs(points), 'point')} ${points > 0 ? 'ahead' : 'behind'}`;
+    const count = points === null || points === 0 ? '' : `${Math.abs(points)} ${points > 0 ? 'ahead' : 'behind'}`;
     const { from } = this;
     const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
     put(root, '.against', topRow(from?.review ?? '', `${from ? '' : face(level)}<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
     if (game.phase !== 'judging' || this.slow || this.looking !== null) {
-      tell(root, '.yours', this.yours());
-      tell(root, '.now', this.now());
+      const [yours, now] = [this.yours(), this.now()];
+      root.querySelector('aside')!.classList.toggle('pair', !!yours && (!!now || matchMedia('(max-width: 699px)').matches));
+      root.querySelector('aside')!.classList.toggle('waiting', game.phase === 'theirs');
+      tell(root, '.yours', yours);
+      tell(root, '.now', now);
       root.querySelector('.now')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
     }
     put(root, '.actions', this.actions());
-    const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), this.looking ?? moves.length, game.saved.start);
-    followMoves(root.querySelector('.movebox')!, put(root, '.movebox', list));
+    const on = this.looking ?? moves.length;
+    const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), on, game.saved.start);
+    const step = (action: string, label: string, name: 'back' | 'next' | 'list', off: boolean) =>
+      `<button class="step" data-act="${action}" aria-label="${label}"${off ? ' disabled' : ''}>${icon(name)}</button>`;
+    const changed = put(
+      root,
+      '.movebox',
+      list && `${step('earlier', 'One move back', 'back', on <= 1)}<div class="strip">${list}</div>${step('later', 'One move forward', 'next', on >= moves.length)}${step('list', 'All moves', 'list', false)}`
+    );
+    followMoves(root.querySelector('.movebox')!, changed);
+    this.showList(root, list);
     this.board.set(this.view());
+  }
+
+  /** Every move, in a sheet over the lower part of a phone. */
+  private showList(root: HTMLElement, list: string): void {
+    const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
+    if (!this.listing) return sheet.open ? sheet.close() : undefined;
+    const changed = put(root, '.sheet', `<header><h2>Moves</h2>${button('close-list', 'Close')}</header><div class="list">${list}</div>`);
+    if (!sheet.open) sheet.showModal();
+    followMoves(sheet.querySelector('.list')!, changed);
   }
 
   private position(): Chess {
@@ -221,8 +255,16 @@ export class PlayScreen implements Screen {
       case 'over':
         return this.over();
       case 'mine':
-        return this.yourMove() + this.stopHere();
+        return this.yourMove() + this.lastMove() + this.stopHere();
     }
+  }
+
+  /** Your last move in one line, for a phone, where one card shows at a time. It opens the whole card. */
+  private lastMove(): string {
+    const { advice, saved } = this.game;
+    if (!advice) return '';
+    const fell = advice.before - advice.after >= 3;
+    return `<button class="verdict ${fell ? tone(advice.grade) : ''}" data-act="look" data-value="${saved.moves.length - 1}">${mark(advice.grade)}Your move: ${GRADE_NAME[advice.grade].toLowerCase()}<b>${Math.round(advice.after)}%</b>${icon('next')}${track(advice)}</button>`;
   }
 
   /** A good moment to stop, said once. */

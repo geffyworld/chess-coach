@@ -848,7 +848,6 @@ nav[aria-label='Main'] a:focus-visible {
 .review .coach {
   min-height: 212px;
 }
-/* Your move keeps its card while their answer gets one of its own. */
 .game .coach:empty {
   display: none;
 }
@@ -859,28 +858,140 @@ nav[aria-label='Main'] a:focus-visible {
 .game .movebox {
   min-height: 46px;
 }
-.game .yours:has(+ .now:not(:empty)),
-.game .yours:not(:empty) + .now:not(:empty) {
-  padding: 15px 18px;
-  gap: 10px;
+.game .moves button {
+  min-height: 36px;
+}
+.game .actions .btn {
+  min-height: 50px;
+}
+/* Only a phone shows one card at a time, with a way through the moves under the board. */
+.step,
+.verdict {
+  display: none;
+}
+.sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 76dvh;
+  margin: auto 0 0;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--page);
+  color: inherit;
+  overflow: hidden;
+}
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sheet::backdrop {
+  background: #14233b99;
+}
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet .list {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sheet .moves,
+.sheet .moves li {
+  display: grid;
+  gap: 0 12px;
+  padding: 0;
+  background: none;
+}
+.sheet .moves li {
+  grid-template-columns: 34px minmax(0, 1.12fr) minmax(0, 1fr);
+}
+.sheet .moves button {
+  min-height: 46px;
+  padding: 0 8px;
 }
 /* A soft edge shows that there is more to read. */
 .game .yours:not(:empty)::after {
   content: '';
   position: sticky;
-  bottom: -15px;
+  bottom: -12px;
   grid-column: 1 / -1;
-  height: 18px;
-  margin: -10px 0 -15px;
+  height: 16px;
+  margin: -8px 0 -12px;
   background: linear-gradient(#fff0, #fff);
   pointer-events: none;
 }
-.game .yours:not(:empty) + .now:not(:empty) {
-  min-height: 140px;
-  flex-shrink: 0;
+/* Your move keeps its card while their answer gets one of its own. Both are kept short, so that the moves have room. */
+.stage .pair,
+.stage.game .pair {
+  gap: 10px;
 }
-.game .yours:has(+ .now:not(:empty)) {
-  min-height: 120px;
+.game .pair .coach {
+  min-height: 0;
+  padding: 12px 14px;
+  gap: 6px 10px;
+}
+.game .pair .yours {
+  flex-shrink: 20;
+  min-height: 64px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.game .pair .yours > * {
+  grid-column: 1 / -1;
+}
+.game .pair .yours > .say {
+  grid-area: 1 / 1;
+}
+/* The number sits beside the title, and its bar runs the width of the card. */
+.game .pair .chance {
+  display: contents;
+}
+.game .pair .chance p {
+  grid-area: 1 / 2;
+  align-self: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 4px;
+  width: 112px;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.game .pair .chance b {
+  font-size: 1.15rem;
+}
+.game .pair .track {
+  display: flex;
+  grid-area: 2 / 1 / 3 / -1;
+  height: 9px;
+  margin: 2px 0;
+}
+.game .pair h2 {
+  font-size: 1.14rem;
+  line-height: 1.2;
+}
+/* The title needs the width more. The words and the bar keep the colour. */
+.game .pair .yours .tile {
+  display: none;
+}
+.game .pair .say {
+  gap: 10px;
+}
+.game .pair .now .tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.game .pair .under {
+  margin-top: 1px;
+  font-size: 0.92rem;
+}
+.game .pair .coach > p {
+  font-size: 1rem;
+  line-height: 1.34;
 }
 .review:has(.takeaway) .movebox {
   display: none;
@@ -1180,7 +1291,15 @@ nav[aria-label='Main'] a:focus-visible {
   display: grid;
   grid-template-columns: 26px minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: center;
-  border-top: 1px solid var(--line);
+  column-gap: 12px;
+}
+/* A mark stands right after its own move, all in one line down the list, and well clear of the answer. */
+.moves button > span:not(.mark) {
+  flex: 0 1 54px;
+  text-align: left;
+}
+.moves .mark {
+  margin-left: 0;
 }
 .moves li > span {
   color: var(--soft);
@@ -1216,7 +1335,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .moves em {
   color: var(--red);
-  font-size: 0.8rem;
+  font-weight: 800;
 }
 .moves .slip {
   background: var(--red-pale);
@@ -1656,14 +1775,6 @@ cg-board square.check {
     padding: 14px 16px;
     gap: 8px;
   }
-  .game .coach .tile {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-  }
-  .stage.game aside {
-    gap: 10px;
-  }
 }
 
 /* The seven days give way to the three questions where both don't fit. */
@@ -1680,7 +1791,7 @@ cg-board square.check {
 }
 
 /* iPad held upright */
-@media (min-width: 700px) and (max-width: 960px) and (min-height: 700px) {
+@media (min-width: 700px) and (max-width: 960px) and (min-height: 700px), (min-width: 961px) and (max-width: 1100px) and (orientation: portrait) {
   .stage {
     --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 440px), 8px);
     grid-template-columns: minmax(0, var(--board));
@@ -1712,47 +1823,43 @@ cg-board square.check {
   .review .against {
     grid-column: 1 / -1;
   }
-  .stage.game .coach {
-    grid-column: 1 / -1;
-    height: 284px;
-    min-height: 0;
-  }
   .stage.game {
-    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 542px), 8px);
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 488px), 8px);
     grid-template-columns: minmax(0, calc(100vw - var(--rail-size) - 40px));
   }
   .stage.game .boardbox {
     width: var(--board);
     justify-self: center;
   }
-  /* The two cards stand side by side, over one line of moves. */
+  /* The cards share the left column and fill it, beside the moves. The height never changes, so the board stays put. */
   .stage.game aside {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: 430px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: 44px minmax(0, auto) minmax(0, auto) 50px;
+    align-content: stretch;
+    gap: 12px 18px;
   }
-  .stage.game .coach:not(:empty):has(+ .now:not(:empty)),
-  .stage.game .yours:not(:empty) + .now {
-    grid-column: auto;
+  .stage.game .coach {
+    grid-area: 2 / 1 / 4 / 2;
+    min-height: 0;
+    align-content: safe center;
+  }
+  .stage.game .pair .yours {
+    grid-area: 2 / 1;
+  }
+  .stage.game .pair .now {
+    grid-area: 3 / 1;
+  }
+  .game .pair .coach > p {
+    font-size: 1.06rem;
   }
   .game .movebox {
-    grid-column: 1 / -1;
-    min-height: 44px;
-    scrollbar-width: none;
+    grid-area: 2 / 2 / 4 / 3;
+    height: 0;
+    min-height: 100%;
   }
-  .game .moves {
-    display: flex;
-    gap: 6px;
-  }
-  .game .moves li {
-    display: flex;
-    flex: none;
-    gap: 2px;
-    border: 0;
-    border-radius: 12px;
-    background: #fff;
-    padding-left: 10px;
-  }
-  .game .moves button {
-    padding: 0 8px;
+  .stage.game .actions .btn {
+    min-height: 50px;
   }
   .stage.review {
     --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 640px), 8px);
@@ -1800,6 +1907,27 @@ cg-board square.check {
     grid-template-columns: repeat(3, auto);
     justify-content: space-between;
     font-size: 1.05rem;
+  }
+}
+/* A smaller iPad held upright needs more height for the same words. */
+@media (min-width: 700px) and (max-width: 800px) and (min-height: 700px) {
+  .stage.game {
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 520px), 8px);
+  }
+  .stage.game aside {
+    height: 462px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 12px 14px;
+  }
+  .game .pair .coach > p {
+    font-size: 1rem;
+  }
+  .game .moves li {
+    grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 9px;
+  }
+  .game .moves .castles {
+    font-size: 0.92rem;
   }
 }
 
@@ -2024,6 +2152,104 @@ cg-board square.check {
   .stage.work .boardbox {
     width: round(down, min(100vw, 100dvh - 350px), 8px);
   }
+  .stage.game .boardbox {
+    width: round(down, min(100vw, 100dvh - 376px), 8px);
+  }
+  /* The moves on the board, with a step back, a step forward and the whole list. */
+  .stage.game .movebox {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    gap: 6px;
+    overflow: visible;
+  }
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    border: 2px solid var(--edge);
+    border-radius: 14px;
+    background: #fff;
+  }
+  .step svg {
+    width: 22px;
+    height: 22px;
+  }
+  .step:disabled {
+    opacity: 0.4;
+  }
+  /* Only the pair of moves on the board. The arrows and the list lead to the rest. */
+  .game .strip .moves,
+  .game .strip .moves li {
+    display: grid;
+  }
+  .game .strip .moves li {
+    grid-template-columns: 18px minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 0 5px;
+    padding: 3px 3px 3px 7px;
+  }
+  .game .strip li:not(:has([aria-current])) {
+    display: none;
+  }
+  .game .strip button {
+    min-height: 38px;
+    padding: 0 4px;
+    gap: 3px;
+    border-radius: 9px;
+    font-size: 0.94rem;
+  }
+  .game .strip .castles {
+    letter-spacing: -0.02em;
+    font-size: 0.74rem;
+  }
+  .game .strip img {
+    width: 20px;
+  }
+  .game .strip .mark {
+    width: 18px;
+    height: 18px;
+  }
+  .stage.game .pair .now:not(:empty),
+  .stage.game .pair.waiting .yours:not(:empty) {
+    display: grid;
+    flex: 1 1 auto;
+  }
+  .stage.game .pair .yours:has(+ .now:not(:empty)),
+  .stage.game .pair.waiting .now {
+    display: none;
+  }
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 9px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 6px 10px 6px 12px;
+    border: 2px solid var(--edge);
+    border-radius: 14px;
+    background: #fff;
+    font-size: 0.96rem;
+    font-weight: 700;
+    text-align: left;
+  }
+  .verdict .mark {
+    margin: 0;
+  }
+  .verdict b {
+    margin-left: auto;
+  }
+  .game .pair .verdict .track {
+    flex: 0 0 100%;
+    height: 7px;
+    margin: 0;
+  }
+  .verdict > svg {
+    width: 18px;
+    height: 18px;
+  }
   .stage .movebox {
     order: 0;
     flex: none;
@@ -2178,9 +2404,6 @@ cg-board square.check {
 
 /* phone with Safari's bars: the words come first */
 @media (max-width: 699px) and (max-height: 720px) {
-  .stage.game .movebox {
-    display: none;
-  }
   .stage .coach,
   .stage .panel {
     padding: 10px 14px;
@@ -2231,84 +2454,76 @@ cg-board square.check {
   }
 }
 
-/* Where both cards are tight, the number says enough without its bar. */
-@media (max-width: 960px), (max-height: 700px) {
-  .game .yours:has(+ .now:not(:empty)) .track {
-    display: none;
-  }
-  /* The chance comes first, so that a long explanation never pushes it out of view. */
-  .game .yours:has(+ .now:not(:empty)) > .say {
-    order: -2;
-  }
-  .game .yours:has(+ .now:not(:empty)) > .chance {
-    order: -1;
-  }
-  .game .yours:has(+ .now:not(:empty)) > p {
-    font-size: 1rem;
-    line-height: 1.35;
-  }
-}
-
-/* Small screens: both cards fit by saying the chance beside the title. */
-@media (max-width: 699px), (max-height: 560px) {
-  .stage.game aside {
-    gap: 8px;
-  }
-  .stage.game .yours:has(+ .now:not(:empty)) {
-    flex: 1 20 auto;
-    min-height: 64px;
-    grid-template-columns: minmax(0, 1fr) auto;
+/* A phone with Safari's bars: small gaps, so that more of the words fit. */
+@media (max-width: 699px) and (max-height: 759px) {
+  .stage.game .pair .coach {
     padding: 10px 14px;
     gap: 4px 10px;
   }
-  .stage.game .yours:not(:empty) + .now:not(:empty) {
-    flex: 0 1 auto;
-    min-height: 62px;
-    padding: 10px 14px;
-    gap: 4px;
+  .stage.game .pair h2 {
+    font-size: 1.08rem;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) > * {
-    grid-column: 1 / -1;
+  .stage.game .pair .coach > p {
+    font-size: 0.96rem;
+    line-height: 1.3;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) > .say {
-    grid-column: 1;
+  .stage.game .pair .track {
+    height: 7px;
+    margin: 1px 0;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) > .chance {
-    grid-area: 1 / 2;
+}
+
+/* A tall phone has room for bigger words. */
+@media (max-width: 699px) and (min-height: 760px) {
+  .game .pair h2 {
+    font-size: 1.18rem;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) .chance p {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0 4px;
-    width: 108px;
-    white-space: nowrap;
-    font-size: 0.8rem;
-    line-height: 1.2;
+  .game .pair .coach {
+    padding: 16px;
+    gap: 10px;
   }
-  .yours:has(+ .now:not(:empty)) .chance b {
+  .game .pair .coach > p {
     font-size: 1.1rem;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) h2,
-  .stage.game .yours:not(:empty) + .now h2 {
+  .verdict {
+    margin-top: 8px;
+    padding: 11px 12px;
+  }
+}
+
+/* A phone on its side: the words need all the room there is. */
+@media (max-height: 560px) and (min-width: 700px) {
+  .stage.game .pair {
+    gap: 8px;
+  }
+  .stage.game .pair .coach {
+    padding: 10px 14px;
+    gap: 4px 10px;
+  }
+  .stage.game .pair .yours {
+    flex-grow: 1;
+  }
+  .stage.game .pair .now {
+    flex: 0 1 auto;
+    min-height: 62px;
+  }
+  .stage.game .pair h2 {
     font-size: 1.08rem;
-    line-height: 1.2;
   }
-  /* The title needs the width more. The words keep the colour. */
-  .stage.game .yours:has(+ .now:not(:empty)) .tile {
-    display: none;
+  .stage.game .pair .track {
+    height: 7px;
+    margin: 1px 0;
   }
-  .stage.game .yours:not(:empty) + .now .tile {
+  .stage.game .pair .now .tile {
     width: 34px;
     height: 34px;
     border-radius: 11px;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) .under,
-  .stage.game .yours:not(:empty) + .now .under {
+  .stage.game .pair .under {
     margin-top: 0;
     font-size: 0.9rem;
   }
-  .stage.game .yours:has(+ .now:not(:empty)) > p,
-  .stage.game .yours:not(:empty) + .now > p {
+  .stage.game .pair .coach > p {
     font-size: 0.96rem;
     line-height: 1.3;
   }

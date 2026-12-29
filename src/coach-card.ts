@@ -17,13 +17,20 @@ export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'go
 
 export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
 
+/** The winning chance as a bar, with what the move gave up in a lighter colour. */
+export function track(advice: Advice): string {
+  const before = Math.round(advice.before);
+  const after = Math.round(advice.after);
+  return `<span class="track" aria-hidden="true"><i style="width:${after}%"></i>${before - after >= 3 ? `<u style="width:${before - after}%"></u>` : ''}</span>`;
+}
+
 export function chance(advice: Advice): string {
   const before = Math.round(advice.before);
   const after = Math.round(advice.after);
   const fell = before - after >= 3;
   return `<div class="chance ${fell ? tone(advice.grade) : ''}">
     <p>Winning chance ${fell ? `<span>${before}%</span>${icon('forward')}` : ''}<b>${after}%</b></p>
-    <div class="track" aria-hidden="true"><i style="width:${after}%"></i>${fell ? `<u style="width:${before - after}%"></u>` : ''}</div></div>`;
+    ${track(advice)}</div>`;
 }
 
 /** The explanation already names the better move. */
@@ -54,10 +61,11 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
   const gap = chess.turn() === 'b' ? ['<span></span>'] : [];
   const cells = moves.map((uci, ply) => {
     const move = playUci(chess, uci);
-    const text = move.isKingsideCastle() || move.isQueensideCastle() ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
+    const castles = move.isKingsideCastle() || move.isQueensideCastle();
+    const text = castles ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
     const g = grade(ply);
-    const sign = move.san.endsWith('#') ? '<em>mate</em>' : move.san.endsWith('+') ? '<em>check</em>' : '';
-    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${sign}${g ? mark(g) : ''}</button>`;
+    const sign = move.san.endsWith('#') ? '<em role="img" aria-label=", checkmate">#</em>' : move.san.endsWith('+') ? '<em role="img" aria-label=", check">+</em>' : '';
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}${castles ? ' castles' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}${sign}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
   if (cells.length) cells.unshift(...gap);
