@@ -2,6 +2,7 @@
 import { DRILLS, DRILL_GROUPS, ROUND } from '../drills.ts';
 import { FINISHES } from '../finish.ts';
 import { habitIcon, icon } from '../icons.ts';
+import { pieceSrc } from '../look.ts';
 import { LESSONS, LESSON_GROUPS, RULES } from '../lessons.ts';
 import { nextLesson } from '../plan.ts';
 import { store } from '../store.ts';
@@ -60,7 +61,7 @@ export class DrillsScreen implements Screen {
         .join('')}</section>`
     ).join('')}</div>
       <section class="wins"><h2>Finish the win</h2><div class="tiles">${FINISHES.map(
-        f => `<a class="tile-link ${finishes[f.id] ? 'done' : ''}" href="#/finish/${f.id}"><span class="dot">${finishes[f.id] ? icon('check') : `<img src="pieces/w${PIECE[f.id] ?? 'k'}.svg" alt="">`}</span><b>${f.name}</b><em>${finishes[f.id] ? plural(finishes[f.id], 'move') : ''}</em>${icon('next')}</a>`
+        f => `<a class="tile-link ${finishes[f.id] ? 'done' : ''}" href="#/finish/${f.id}"><span class="dot">${finishes[f.id] ? icon('check') : `<img src="${pieceSrc(`w${PIECE[f.id] ?? 'k'}`)}" alt="">`}</span><b>${f.name}</b><em>${finishes[f.id] ? plural(finishes[f.id], 'move') : ''}</em>${icon('next')}</a>`
       ).join('')}</div></section></div>`;
   }
 }

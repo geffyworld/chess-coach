@@ -9,6 +9,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Chess Coach" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      try {
+        Object.assign(document.documentElement.dataset, JSON.parse(localStorage.getItem('chess-coach.paint')));
+      } catch {}
+    </script>
     <title>Chess Coach</title>
     <link rel="icon" href="knight-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="knight.svg" sizes="any" type="image/svg+xml" />

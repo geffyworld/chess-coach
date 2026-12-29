@@ -13,6 +13,7 @@ A private chess coach for a new player. You play a beatable opponent, and after 
 - `src/screens/` holds one file per screen, and `src/main.ts` switches between them.
 - `src/synth.ts` draws every sound as a wave, and `src/sound.ts` decides when each one plays. There are no sound files.
 - `src/music.ts` composes the background music in the same way. `src/music-worker.ts` draws a track away from the page, and `src/music-player.ts` plays it. The tunes are original.
+- `src/look.ts` names the themes, boards, piece sets and backgrounds, and `src/look.css` holds their colours. The art is in `public/`; `scripts/art/` draws it.
 - `src/sw.js` keeps the app working without a connection.
 - Everything is saved in the browser on your device only. Settings can save and load a backup file.
 
@@ -31,4 +32,4 @@ Every push to `main` is tested and published to GitHub Pages.
 
 ## Licence
 
-GPL-3.0. It includes [Stockfish.js](https://github.com/nmrugg/stockfish.js) and [chessground](https://github.com/lichess-org/chessground), which use the same licence.
+GPL-3.0. It includes [Stockfish.js](https://github.com/nmrugg/stockfish.js) and [chessground](https://github.com/lichess-org/chessground), which use the same licence. The 3D piece sets are pictures of [Chess Set](https://polyhaven.com/a/chess_set) by Riley Queen, which is in the public domain (CC0).

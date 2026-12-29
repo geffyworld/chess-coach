@@ -5,6 +5,7 @@ import { isSlip, type Advice } from './coach.ts';
 import { DRILLS, puzzleAt, puzzleCount, PUZZLE_KINDS, ROUND, type DrillId, type PuzzleId, type PuzzleKind } from './drills.ts';
 import { HABITS, type HabitId } from './habits.ts';
 import { FINISHES } from './finish.ts';
+import { PLAIN, cleanLook, type Look } from './look.ts';
 import { LESSONS } from './lessons.ts';
 import { TRACKS, type TrackId } from './music.ts';
 import { LEVELS } from './opponent.ts';
@@ -73,6 +74,7 @@ export interface Settings {
   music: boolean;
   track: TrackId;
   volume: number;
+  look: Look;
 }
 
 /** A mistake of yours that comes back as a question. */
@@ -269,13 +271,14 @@ export const store = {
   saveGame: (game: SavedGame | null) => save('game', game),
 
   settings(): Settings {
-    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, music: true, track: 'morning', volume: 60, ...load<Partial<Settings>>('settings', {}) };
+    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, look: PLAIN, music: true, track: 'morning', volume: 60, ...load<Partial<Settings>>('settings', {}) };
     if (!LEVELS[settings.level]) settings.level = 0;
     if (!['guide', 'think', 'own'].includes(settings.mode)) settings.mode = 'guide';
     if (settings.color !== 'b') settings.color = 'w';
     settings.name = String(settings.name);
     if (!Object.hasOwn(TRACKS, settings.track)) settings.track = 'morning';
     if (!(settings.volume >= 0 && settings.volume <= 100)) settings.volume = 60;
+    settings.look = cleanLook(settings.look);
     return settings;
   },
   saveSettings: (settings: Settings) => save('settings', settings),
