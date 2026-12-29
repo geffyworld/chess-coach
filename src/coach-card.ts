@@ -64,8 +64,8 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
     const castles = move.isKingsideCastle() || move.isQueensideCastle();
     const text = castles ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
     const g = grade(ply);
-    const sign = move.san.endsWith('#') ? '<em class="mate">mate</em>' : move.san.endsWith('+') ? '<em class="check">check</em>' : '';
-    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}${castles ? ' castles' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${sign}${g ? mark(g) : ''}</button>`;
+    const sign = move.san.endsWith('#') ? '<em role="img" aria-label=", checkmate">#</em>' : move.san.endsWith('+') ? '<em role="img" aria-label=", check">+</em>' : '';
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}${castles ? ' castles' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}${sign}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
   if (cells.length) cells.unshift(...gap);

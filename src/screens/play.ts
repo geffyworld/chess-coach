@@ -171,8 +171,7 @@ export class PlayScreen implements Screen {
       '.movebox',
       list && `${step('earlier', 'One move back', 'back', on <= 1)}<div class="strip">${list}</div>${step('later', 'One move forward', 'next', on >= moves.length)}${step('list', 'All moves', 'list', false)}`
     );
-    // On a phone only the strip scrolls, and on an iPad the whole box does.
-    for (const box of root.querySelectorAll('.movebox, .strip')) followMoves(box, changed);
+    followMoves(root.querySelector('.movebox')!, changed);
     this.showList(root, list);
     this.board.set(this.view());
   }

@@ -902,7 +902,7 @@ nav[aria-label='Main'] a:focus-visible {
 .sheet .moves,
 .sheet .moves li {
   display: grid;
-  gap: 0;
+  gap: 0 12px;
   padding: 0;
   background: none;
 }
@@ -912,9 +912,6 @@ nav[aria-label='Main'] a:focus-visible {
 .sheet .moves button {
   min-height: 46px;
   padding: 0 8px;
-}
-.sheet .moves .mark {
-  margin-left: auto;
 }
 /* A soft edge shows that there is more to read. */
 .game .yours:not(:empty)::after {
@@ -1294,6 +1291,15 @@ nav[aria-label='Main'] a:focus-visible {
   display: grid;
   grid-template-columns: 26px minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: center;
+  column-gap: 12px;
+}
+/* A mark stands right after its own move, all in one line down the list, and well clear of the answer. */
+.moves button > span:not(.mark) {
+  flex: 0 1 54px;
+  text-align: left;
+}
+.moves .mark {
+  margin-left: 0;
 }
 .moves li > span {
   color: var(--soft);
@@ -1329,7 +1335,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .moves em {
   color: var(--red);
-  font-size: 0.8rem;
+  font-weight: 800;
 }
 .moves .slip {
   background: var(--red-pale);
@@ -1916,13 +1922,12 @@ cg-board square.check {
   .game .pair .coach > p {
     font-size: 1rem;
   }
-  .game .moves .check {
-    font-size: 0;
+  .game .moves li {
+    grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 9px;
   }
-  .game .moves .check::after {
-    content: '+';
-    font-size: 1rem;
-    font-weight: 800;
+  .game .moves .castles {
+    font-size: 0.92rem;
   }
 }
 
@@ -2150,7 +2155,7 @@ cg-board square.check {
   .stage.game .boardbox {
     width: round(down, min(100vw, 100dvh - 376px), 8px);
   }
-  /* The latest moves, with a step back, a step forward and the whole list. */
+  /* The moves on the board, with a step back, a step forward and the whole list. */
   .stage.game .movebox {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
@@ -2174,14 +2179,36 @@ cg-board square.check {
   .step:disabled {
     opacity: 0.4;
   }
-  .game .strip {
-    position: relative;
-    overflow: auto;
-    scrollbar-width: none;
-    border-radius: 12px;
+  /* Only the pair of moves on the board. The arrows and the list lead to the rest. */
+  .game .strip .moves,
+  .game .strip .moves li {
+    display: grid;
+  }
+  .game .strip .moves li {
+    grid-template-columns: 18px minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 0 5px;
+    padding: 3px 3px 3px 7px;
+  }
+  .game .strip li:not(:has([aria-current])) {
+    display: none;
   }
   .game .strip button {
-    min-height: 44px;
+    min-height: 38px;
+    padding: 0 4px;
+    gap: 3px;
+    border-radius: 9px;
+    font-size: 0.94rem;
+  }
+  .game .strip .castles {
+    letter-spacing: -0.02em;
+    font-size: 0.74rem;
+  }
+  .game .strip img {
+    width: 20px;
+  }
+  .game .strip .mark {
+    width: 18px;
+    height: 18px;
   }
   .stage.game .pair .now:not(:empty),
   .stage.game .pair.waiting .yours:not(:empty) {
