@@ -2,6 +2,7 @@ import { Board } from '../board.ts';
 import { ACCENTS, BOARDS, FRAMES, LASTS, LOOKS, PIECES, PLAIN, SCENES, SPEEDS, THEMES, applyLook, choose, pieceSrc, type Look } from '../look.ts';
 import { play, unlockSound } from '../sound.ts';
 import { day, store } from '../store.ts';
+import { actMusic, drawMusic } from './music-card.ts';
 import { button, escape, put, type App, type Screen } from '../ui.ts';
 
 const TABS = { theme: 'Theme', board: 'Board', sound: 'Sound', you: 'You' };
@@ -81,6 +82,7 @@ export class SettingsScreen implements Screen {
       play('move');
       play('right');
     }
+    actMusic(action, value);
     if (action === 'ask-erase') this.erasing = true;
     if (action === 'cancel') this.erasing = false;
     if (action === 'erase') {
@@ -129,7 +131,7 @@ export class SettingsScreen implements Screen {
       root.innerHTML = `<div class="page settings"><header><h1 tabindex="-1">Settings</h1><div class="tabs" role="group" aria-label="Kinds of settings"></div></header>
         <div class="look" hidden><div class="shown"><div class="boardbox"></div><div class="row">${button('surprise', 'Surprise me', 'plain', { icon: 'swap' })}${button('plain', 'Reset look', 'plain', { icon: 'undo' })}</div></div>
           <div class="choices" data-tab="theme"></div><div class="choices" data-tab="board"></div></div>
-        <div class="other" data-tab="sound"><section class="card sound"></section></div>
+        <div class="other" data-tab="sound"><section class="card sound"></section><section class="card music"></section></div>
         <div class="other" data-tab="you"><div class="said" role="status"></div>
         <section class="card"><label for="name"><h2>Your name</h2></label><input id="name" autocomplete="given-name" maxlength="30" value="${escape(name)}"></section>
         <section class="card"><h2>Backup</h2><p>Your games and progress are saved on this device only. A backup file lets you move them to another one.</p>
@@ -155,8 +157,9 @@ export class SettingsScreen implements Screen {
     put(
       root,
       '.sound',
-      `<h2>Sound</h2><div class="picks two">${['On', 'Off'].map(v => `<button class="pick" data-act="sound" data-value="${v}" aria-pressed="${sound === (v === 'On')}">${v}</button>`).join('')}</div>`
+      `<h2>Sound effects</h2><div class="picks two">${['On', 'Off'].map(v => `<button class="pick" data-act="sound" data-value="${v}" aria-pressed="${sound === (v === 'On')}">${v}</button>`).join('')}</div>`
     );
+    drawMusic(root);
     put(
       root,
       '.erase',

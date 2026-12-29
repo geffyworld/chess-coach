@@ -7,7 +7,6 @@ import { face } from '../src/faces.ts';
 import { WarmupScreen } from '../src/screens/work.ts';
 import type { App } from '../src/ui.ts';
 import { LESSONS } from '../src/lessons.ts';
-import { PLAIN } from '../src/look.ts';
 import { amount, checkupDue, finishDue, focus, focusDrill, givenAway, offer, practice, scores, stuckHabits, todayPlan, weakest } from '../src/plan.ts';
 import { LEVELS } from '../src/opponent.ts';
 import { store, upgrade, worthLearning, type FinishedGame, type Note } from '../src/store.ts';
@@ -301,7 +300,7 @@ describe('measures', () => {
 });
 
 describe('offers', () => {
-  const set = (mode: 'guide' | 'think' | 'own', level = 0) => store.saveSettings({ name: '', color: 'w', level, mode, sound: true, look: PLAIN });
+  const set = (mode: 'guide' | 'think' | 'own', level = 0) => store.saveSettings({ ...store.settings(), name: '', color: 'w', level, mode, sound: true });
   it('suggests less help after two guided games, and waits three games after a no', () => {
     set('guide');
     store.addGame(game({ mode: 'guide' }));
@@ -329,12 +328,12 @@ describe('offers', () => {
 
 describe('offers after the game', () => {
   it('brings the coach back when it goes badly alone', () => {
-    store.saveSettings({ name: '', color: 'w', level: 0, mode: 'own', sound: true, look: PLAIN });
+    store.saveSettings({ ...store.settings(), name: '', color: 'w', level: 0, mode: 'own', sound: true });
     store.addGame(game({ mode: 'own', given: 5, result: 'loss' }));
     expect(offer()).toMatchObject({ kind: 'mode', mode: 'think' });
   });
   it('suggests finishing practice after a slow win', () => {
-    store.saveSettings({ name: '', color: 'w', level: 0, mode: 'think', sound: true, look: PLAIN });
+    store.saveSettings({ ...store.settings(), name: '', color: 'w', level: 0, mode: 'think', sound: true });
     store.addGame(game({ extra: 22 }));
     expect(offer()).toMatchObject({ kind: 'finish', path: 'finish/two-rooks' });
     store.saveOffer('finish');
