@@ -850,3 +850,19 @@ html[data-scene='stars'][data-tone='dark'] {
   font-size: 1.05rem;
   font-weight: 700;
 }
+@media (max-width: 359px) {
+  .look .shown .boardbox {
+    width: 136px;
+  }
+  .look .shown .btn {
+    padding: 6px 4px;
+    gap: 5px;
+    font-size: 0.94rem;
+  }
+  .tabs button {
+    font-size: 0.94rem;
+  }
+  .samples.big {
+    gap: 14px 8px;
+  }
+}
