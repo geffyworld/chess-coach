@@ -5,6 +5,7 @@ import { both,
   NAME, VALUE, atHome, between, captureGain, forkTargets, gainOf, hasMate, isBackRankMate, isEndgame, isFree,
   kingRoom, lineGain, material, moveFrom, other, passTurn, playUci, prizes, say, toUci
 } from './board-facts.ts';
+import { whyBetter } from './compare.ts';
 import type { HabitId } from './habits.ts';
 import { tactic, type TacticKind } from './tactics.ts';
 import { reasonFor, saved, takesCentre, takingBack, theirReason, type LastMove, type Reason, type ReasonKind } from './reasons.ts';
@@ -351,8 +352,9 @@ export function explain(fen: string, lines: Line[], mine: Line, last?: LastMove)
   const slip = isSlip(advice.grade);
   if (slip && !advice.betterMove && lines[0].pv[0] !== mine.pv[0]) Object.assign(advice, { betterMove: lines[0].pv[0], better: cap(say(moveFrom(fen, lines[0].pv[0]))) });
   if (advice.betterMove) {
-    const better = reasonFor(fen, advice.betterMove, finishing(new Chess(fen), lines[0]), last);
-    advice.reason = better ? `It ${better.text}.` : null;
+    const winning = finishing(new Chess(fen), lines[0]);
+    const better = reasonFor(fen, advice.betterMove, winning, last);
+    advice.reason = whyBetter(fen, mine.pv[0], advice.betterMove, better, reasonFor(fen, mine.pv[0], winning, last), slip);
     if (!better && slip && advice.given >= 2 && !prizes(after(fen, advice.betterMove)).length) advice.reason = 'It leaves nothing for them to take.';
   }
   advice.chance = tested(fen, lines, mine, advice);

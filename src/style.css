@@ -1010,6 +1010,9 @@ nav[aria-label='Main'] a:focus-visible {
 .stage.game .pair {
   gap: 10px;
 }
+.game .pair .coach > p {
+  text-wrap: pretty;
+}
 .game .pair .coach {
   min-height: 0;
   padding: 12px 14px;
@@ -1930,7 +1933,7 @@ cg-board square.check {
     grid-column: 1 / -1;
   }
   .stage.game {
-    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 488px), 8px);
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 542px), 8px);
     grid-template-columns: minmax(0, calc(100vw - var(--rail-size) - 40px));
   }
   .stage.game .boardbox {
@@ -1939,7 +1942,7 @@ cg-board square.check {
   }
   /* The cards share the left column and fill it, beside the moves. The height never changes, so the board stays put. */
   .stage.game aside {
-    height: 430px;
+    height: 484px;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     grid-template-rows: 44px minmax(0, auto) minmax(0, auto) 50px;
     align-content: stretch;
