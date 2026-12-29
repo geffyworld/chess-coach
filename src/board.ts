@@ -25,6 +25,8 @@ export interface BoardState {
   rings?: { square: string; color: Ink }[];
   /** Shows where the piece on this square may go, as if it were picked up. */
   held?: string;
+  /** The pieces must arrive within this many milliseconds. */
+  within?: number;
 }
 
 interface Options {
@@ -108,7 +110,7 @@ export class Board {
       setTimeout(() => this.box.classList.remove('swap'), 220);
     }
     this.ground.set({
-      animation: { enabled: !jump, duration: calm() ? 0 : moveTime() },
+      animation: { enabled: !jump, duration: calm() ? 0 : Math.min(moveTime(), state.within ?? Infinity) },
       fen: state.fen,
       orientation: state.side === 'w' ? 'white' : 'black',
       turnColor: color,
