@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { material, playUci } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { QUESTIONS, adviceCard, followMoves, headline, mark, played, short, tone, track, tracker } from '../coach-card.ts';
+import { QUESTIONS, SHEET, adviceCard, followMoves, headline, mark, played, setUpSheet, short, showSheet, strip, tone, track, tracker } from '../coach-card.ts';
 import { GRADE_NAME, isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
@@ -119,11 +119,8 @@ export class PlayScreen implements Screen {
     const { moves, mode, level, me } = game.saved;
     if (!this.board) {
       root.innerHTML = `<div class="stage game"><div class="boardbox"></div><aside aria-label="Coach">
-        <div class="against"></div><section class="card coach yours" aria-live="polite"></section><section class="card coach now" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div><dialog class="sheet" aria-label="All moves"></dialog>`;
-      const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
-      sheet.addEventListener('close', () => (this.listing = false));
-      // A tap beside the list closes it.
-      sheet.addEventListener('click', event => event.target === sheet && sheet.close());
+        <div class="against"></div><section class="card coach yours" aria-live="polite"></section><section class="card coach now" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>${SHEET}`;
+      setUpSheet(root, () => (this.listing = false));
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, {
         onMove: uci => {
           this.asked = false;
@@ -164,25 +161,10 @@ export class PlayScreen implements Screen {
     put(root, '.actions', this.actions());
     const on = this.looking ?? moves.length;
     const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), on, game.saved.start);
-    const step = (action: string, label: string, name: 'back' | 'next' | 'list', off: boolean) =>
-      `<button class="step" data-act="${action}" aria-label="${label}"${off ? ' disabled' : ''}>${icon(name)}</button>`;
-    const changed = put(
-      root,
-      '.movebox',
-      list && `${step('earlier', 'One move back', 'back', on <= 1)}<div class="strip">${list}</div>${step('later', 'One move forward', 'next', on >= moves.length)}${step('list', 'All moves', 'list', false)}`
-    );
+    const changed = put(root, '.movebox', strip(list, on, moves.length));
     followMoves(root.querySelector('.movebox')!, changed);
-    this.showList(root, list);
+    showSheet(root, this.listing, list);
     this.board.set(this.view());
-  }
-
-  /** Every move, in a sheet over the lower part of a phone. */
-  private showList(root: HTMLElement, list: string): void {
-    const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
-    if (!this.listing) return sheet.open ? sheet.close() : undefined;
-    const changed = put(root, '.sheet', `<header><h2>Moves</h2>${button('close-list', 'Close')}</header><div class="list">${list}</div>`);
-    if (!sheet.open) sheet.showModal();
-    followMoves(sheet.querySelector('.list')!, changed);
   }
 
   private position(): Chess {
