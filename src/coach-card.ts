@@ -5,7 +5,7 @@ import { GRADE_NAME, type Advice, type Grade } from './coach.ts';
 import { HABITS } from './habits.ts';
 import { habitIcon, icon, type IconName } from './icons.ts';
 import { pieceSrc } from './look.ts';
-import { cap } from './ui.ts';
+import { button, cap, put } from './ui.ts';
 
 /** "They played knight to f3", "You castled" */
 export const played = (who: 'You' | 'They', move: Move) => (move.isKingsideCastle() || move.isQueensideCastle() ? `${who} castled` : `${who} played ${say(move)}`);
@@ -19,7 +19,7 @@ export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'go
 export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
 
 /** The winning chance as a bar, with what the move gave up in a lighter colour. */
-export function track(advice: Advice): string {
+export function track(advice: Pick<Advice, 'before' | 'after'>): string {
   const before = Math.round(advice.before);
   const after = Math.round(advice.after);
   return `<span class="track" aria-hidden="true"><i style="width:${after}%"></i>${before - after >= 3 ? `<u style="width:${before - after}%"></u>` : ''}</span>`;
@@ -86,6 +86,32 @@ export function followMoves(list: Element, changed: boolean): void {
   const at = row.getBoundingClientRect();
   list.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
   list.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
+}
+
+/** The list of moves with a step back, a step forward and the whole list, which only a phone shows. `on` of `count` moves are on the board. */
+export function strip(list: string, on: number, count: number): string {
+  const step = (action: string, label: string, name: IconName, off: boolean) =>
+    `<button class="step" data-act="${action}" aria-label="${label}"${off ? ' disabled' : ''}>${icon(name)}</button>`;
+  return list && `${step('earlier', 'One move back', 'back', on <= 1)}<div class="strip">${list}</div>${step('later', 'One move forward', 'next', on >= count)}${step('list', 'All moves', 'list', false)}`;
+}
+
+export const SHEET = '<dialog class="sheet" aria-label="All moves"></dialog>';
+
+/** Gets the sheet with every move ready. */
+export function setUpSheet(root: HTMLElement, closed: () => void): void {
+  const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
+  sheet.addEventListener('close', closed);
+  // A tap beside the list closes it.
+  sheet.addEventListener('click', event => event.target === sheet && sheet.close());
+}
+
+/** Every move, in a sheet over the lower part of a phone. */
+export function showSheet(root: HTMLElement, open: boolean, list: string): void {
+  const sheet = root.querySelector<HTMLDialogElement>('.sheet')!;
+  if (!open) return sheet.open ? sheet.close() : undefined;
+  const changed = put(root, '.sheet', `<header><h2>Moves</h2>${button('close-list', 'Close')}</header><div class="list">${list}</div>`);
+  if (!sheet.open) sheet.showModal();
+  followMoves(sheet.querySelector('.list')!, changed);
 }
 
 export const QUESTIONS = `<ol class="questions"><li>${icon('eye')}What do they want?</li><li>${icon('bolt')}Any check or capture?</li><li>${icon('shield')}Will it be safe?</li></ol>`;

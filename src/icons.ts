@@ -28,6 +28,7 @@ const PATHS = {
   pin: '<path d="M12 15v6M8 3h8M9 3v6l-3 4v2h12v-2l-3-4V3"/>',
   line: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/>',
   window: '<path d="M5 4h14v16H5zM12 4v16M5 12h14"/>',
+  branch: '<path d="M4 12h6l9-7M10 12l9 7M14 5h5v5M14 19h5v-5"/>',
   swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
   up: '<path d="M12 19.5v-15M6 10.5l6-6 6 6"/>'

@@ -1449,6 +1449,18 @@ nav[aria-label='Main'] a:focus-visible {
 }
 
 /* review */
+.steps .all {
+  display: none;
+}
+.against .both[aria-pressed='true'] {
+  background: var(--blue);
+  box-shadow: none;
+  color: var(--on);
+}
+/* The words and the moves you try have the panel to themselves. */
+.stage.trying :is(.graph, .steps) {
+  display: none;
+}
 .steps {
   display: flex;
   gap: 6px;
@@ -1476,6 +1488,14 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .steps .arrow:disabled {
   opacity: 0.4;
+}
+.steps .all {
+  align-items: center;
+  justify-content: center;
+}
+.steps .all svg {
+  width: 22px;
+  height: 22px;
 }
 .steps > b {
   min-width: 4.4em;
@@ -1850,8 +1870,11 @@ cg-board square.check {
     height: auto;
     min-height: var(--board);
   }
-  .review .movebox {
+  .review:not(.trying) .movebox {
     display: none;
+  }
+  .steps .all {
+    display: inline-flex;
   }
   .game .coach {
     min-height: 180px;
@@ -1961,6 +1984,13 @@ cg-board square.check {
   }
   .review .coach {
     min-height: 320px;
+  }
+  /* The board stays where it is when the chart gives way to your own moves. */
+  .stage.review {
+    align-content: start;
+  }
+  .review.trying .coach {
+    min-height: 440px;
   }
   .review .movebox {
     height: 0;
@@ -2239,7 +2269,8 @@ cg-board square.check {
     width: round(down, min(100vw, 100dvh - 376px), 8px);
   }
   /* The moves on the board, with a step back, a step forward and the whole list. */
-  .stage.game .movebox {
+  .stage.game .movebox,
+  .stage.review:is(.looking, .trying) .movebox {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
     gap: 6px;
@@ -2263,33 +2294,33 @@ cg-board square.check {
     opacity: 0.4;
   }
   /* Only the pair of moves on the board. The arrows and the list lead to the rest. */
-  .game .strip .moves,
-  .game .strip .moves li {
+  .stage .strip .moves,
+  .stage .strip .moves li {
     display: grid;
   }
-  .game .strip .moves li {
+  .stage .strip .moves li {
     grid-template-columns: 18px minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 0 5px;
     padding: 3px 3px 3px 7px;
   }
-  .game .strip li:not(:has([aria-current])) {
+  .stage .strip li:not(:has([aria-current])) {
     display: none;
   }
-  .game .strip button {
+  .stage .strip button {
     min-height: 38px;
     padding: 0 4px;
     gap: 3px;
     border-radius: 9px;
     font-size: 0.94rem;
   }
-  .game .strip .castles {
+  .stage .strip .castles {
     letter-spacing: -0.02em;
     font-size: 0.74rem;
   }
-  .game .strip img {
+  .stage .strip img {
     width: 20px;
   }
-  .game .strip .mark {
+  .stage .strip .mark {
     width: 18px;
     height: 18px;
   }
@@ -2436,8 +2467,12 @@ cg-board square.check {
   }
   .coach .track,
   .review .graph,
-  .review .movebox {
+  .review .movebox,
+  .review.looking .steps {
     display: none;
+  }
+  .steps .all {
+    display: inline-flex;
   }
   .panel .lead {
     font-size: 1.1rem;
@@ -2664,6 +2699,9 @@ cg-board square.check {
   .stage .movebox,
   .stage .graph {
     display: none;
+  }
+  .steps .all {
+    display: inline-flex;
   }
   .stage .actions {
     flex-wrap: nowrap;

@@ -131,7 +131,7 @@ let updated = false;
 let tapped = { at: -Infinity, x: 0, y: 0 };
 const DOUBLE = 350;
 /** Buttons that people tap quickly on purpose. */
-const QUICK = ['look', 'earlier', 'later', 'moment', 'answer'];
+const QUICK = ['look', 'earlier', 'later', 'try-back', 'moment', 'answer'];
 
 function open(): void {
   // The last screen no longer needs the searches it asked for.
