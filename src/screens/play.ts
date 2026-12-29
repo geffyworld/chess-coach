@@ -2,8 +2,8 @@
 import { Chess } from 'chess.js';
 import { material, playUci } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { QUESTIONS, adviceCard, followMoves, headline, mark, played, tracker } from '../coach-card.ts';
-import { isSlip } from '../coach.ts';
+import { QUESTIONS, adviceCard, followMoves, headline, played, short, tracker } from '../coach-card.ts';
+import { GRADE_NAME, isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
 import { face } from '../faces.ts';
@@ -110,7 +110,7 @@ export class PlayScreen implements Screen {
     const { moves, mode, level, me } = game.saved;
     if (!this.board) {
       root.innerHTML = `<div class="stage game"><div class="boardbox"></div><aside aria-label="Coach">
-        <div class="against"></div><section class="card coach" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
+        <div class="against"></div><section class="card coach yours" aria-live="polite"></section><section class="card coach now" aria-live="polite"></section><div class="movebox" aria-label="Moves"></div><div class="actions"></div></aside></div>`;
       this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, {
         onMove: uci => {
           this.asked = false;
@@ -141,8 +141,9 @@ export class PlayScreen implements Screen {
     const leave = game.phase === 'over' || this.ending ? '' : from ? link(from.review, 'Stop') : button('ending', 'End game');
     put(root, '.against', topRow(from?.review ?? '', `${from ? '' : face(level)}<h1 tabindex="-1">${from ? 'Play on' : LEVELS[level].who}</h1><p>${count}</p>${leave}`));
     if (game.phase !== 'judging' || this.slow || this.looking !== null) {
-      tell(root, '.coach', this.coach());
-      root.querySelector('.coach')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
+      tell(root, '.yours', this.yours());
+      tell(root, '.now', this.now());
+      root.querySelector('.now')!.classList.toggle('won', game.finished?.result === 'win' && this.looking === null);
     }
     put(root, '.actions', this.actions());
     const list = tracker(moves, ply => (own ? undefined : game.noteAt(ply)?.advice.grade), this.looking ?? moves.length, game.saved.start);
@@ -185,25 +186,38 @@ export class PlayScreen implements Screen {
     return { ...base, arrows, rings, open: game.phase === 'mine' && !game.asking && this.app.engineState === 'ready' && !this.ending };
   }
 
-  private coach(): string {
+  /** What the coach says about your last move. It stays until you move again, whatever they answer. */
+  private yours(): string {
     const { game, looking } = this;
-    if (this.app.engineState === 'broken')
-      return `${headline('The coach has stopped', icon('cross'), 'bad')}<p>Stockfish did not load. Check your connection, then reload. Your game is saved.</p>`;
-    if (this.app.engineState === 'loading') return `${headline('Getting ready', icon('sun'))}<p class="thinking">Loading Stockfish</p>`;
-    if (this.ending) return `${headline('End this game?', icon('flag'))}<p>${game.saved.notes.length ? 'You can go over your key moments right away.' : 'Nothing is lost. You have not moved yet.'}</p>`;
+    if (this.app.engineState !== 'ready' || this.ending) return '';
     if (looking !== null) {
       const note = game.saved.mode === 'own' && game.phase !== 'over' ? undefined : game.noteAt(looking - 1);
       if (note) return adviceCard(note.advice, true);
       const move = this.position().history({ verbose: true }).at(-1)!;
       return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', played(move.color === game.saved.me ? 'You' : 'They', move));
     }
+    if (game.phase === 'judging') return `${headline('You moved', icon('eye'))}<p class="thinking">Checking your move</p>`;
+    if (!game.advice || game.phase === 'over') return '';
+    if (game.phase === 'paused') return adviceCard(game.advice, game.revealed);
+    const move = game.chess.history({ verbose: true }).at(game.phase === 'mine' ? -2 : -1)!;
+    const after = game.answer === 'took it' ? ' They found it.' : game.answer === 'missed it' ? ' They missed it.' : '';
+    return adviceCard(game.advice, true, `${GRADE_NAME[game.advice.grade]}: ${short(move)}`, after);
+  }
+
+  /** What is going on now: their answer, and what to look for. Empty while your own move needs all the room. */
+  private now(): string {
+    const { game } = this;
+    if (this.app.engineState === 'broken')
+      return `${headline('The coach has stopped', icon('cross'), 'bad')}<p>Stockfish did not load. Check your connection, then reload. Your game is saved.</p>`;
+    if (this.app.engineState === 'loading') return `${headline('Getting ready', icon('sun'))}<p class="thinking">Loading Stockfish</p>`;
+    if (this.ending) return `${headline('End this game?', icon('flag'))}<p>${game.saved.notes.length ? 'You can go over your key moments right away.' : 'Nothing is lost. You have not moved yet.'}</p>`;
+    if (this.looking !== null) return '';
     switch (game.phase) {
       case 'judging':
-        return `${headline('You moved', icon('eye'))}<p class="thinking">Checking your move</p>`;
       case 'paused':
-        return adviceCard(game.advice!, game.revealed);
+        return '';
       case 'theirs':
-        return game.advice ? adviceCard(game.advice, true) : `${headline('Their move', icon('eye'))}<p class="thinking">${LEVELS[game.saved.level].who} is thinking</p>`;
+        return `${headline('Their move', icon('eye'))}<p class="thinking">${LEVELS[game.saved.level].who} is thinking</p>`;
       case 'over':
         return this.over();
       case 'mine':
@@ -221,15 +235,12 @@ export class PlayScreen implements Screen {
 
   private yourMove(): string {
     const { game } = this;
-    const { hint, advice, question } = game;
+    const { hint, question } = game;
     const { moves, mode } = game.saved;
-    const after = game.answer === 'took it' ? ' They found it.' : game.answer === 'missed it' ? ' They missed it.' : '';
-    // On a small screen the offer to stop needs the room.
-    const recap = advice && !game.pause ? `<p class="recap">${mark(advice.grade)}<span>${advice.why}${after}</span></p>` : '';
     const theirs = game.chess.history({ verbose: true }).at(-1);
     const under = theirs ? played('They', theirs) : 'You start';
     const habit = moves.length < 2 ? focus()?.habit : undefined;
-    const last = habit ? `<p class="recap">${icon('star')}<span>Remember: <b>${HABITS[habit].line}</b></span></p>` : recap;
+    const last = habit ? `<p class="recap">${icon('star')}<span>Remember: <b>${HABITS[habit].line}</b></span></p>` : '';
     // A hint asked for after the question takes its place.
     if (question && (game.asking || !hint)) {
       if (game.asking) return `${headline('What does their last move want?', icon('eye'), 'plain', under)}<p>Tap the piece they are after.</p>`;

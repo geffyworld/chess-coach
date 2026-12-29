@@ -848,6 +848,40 @@ nav[aria-label='Main'] a:focus-visible {
 .review .coach {
   min-height: 212px;
 }
+/* Your move keeps its card while their answer gets one of its own. */
+.game .coach:empty {
+  display: none;
+}
+.game .coach {
+  flex: 0 1 auto;
+  overflow: auto;
+}
+.game .movebox {
+  min-height: 46px;
+}
+.game .yours:has(+ .now:not(:empty)),
+.game .yours:not(:empty) + .now:not(:empty) {
+  padding: 15px 18px;
+  gap: 10px;
+}
+/* A soft edge shows that there is more to read. */
+.game .yours:not(:empty)::after {
+  content: '';
+  position: sticky;
+  bottom: -15px;
+  grid-column: 1 / -1;
+  height: 18px;
+  margin: -10px 0 -15px;
+  background: linear-gradient(#fff0, #fff);
+  pointer-events: none;
+}
+.game .yours:not(:empty) + .now:not(:empty) {
+  min-height: 140px;
+  flex-shrink: 0;
+}
+.game .yours:has(+ .now:not(:empty)) {
+  min-height: 120px;
+}
 .review:has(.takeaway) .movebox {
   display: none;
 }
@@ -1619,6 +1653,16 @@ cg-board square.check {
   }
   .game .coach {
     min-height: 180px;
+    padding: 14px 16px;
+    gap: 8px;
+  }
+  .game .coach .tile {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+  .stage.game aside {
+    gap: 10px;
   }
 }
 
@@ -1669,10 +1713,46 @@ cg-board square.check {
     grid-column: 1 / -1;
   }
   .stage.game .coach {
-    min-height: 270px;
+    grid-column: 1 / -1;
+    height: 284px;
+    min-height: 0;
+  }
+  .stage.game {
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 542px), 8px);
+    grid-template-columns: minmax(0, calc(100vw - var(--rail-size) - 40px));
+  }
+  .stage.game .boardbox {
+    width: var(--board);
+    justify-self: center;
+  }
+  /* The two cards stand side by side, over one line of moves. */
+  .stage.game aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage.game .coach:not(:empty):has(+ .now:not(:empty)),
+  .stage.game .yours:not(:empty) + .now {
+    grid-column: auto;
   }
   .game .movebox {
-    height: 270px;
+    grid-column: 1 / -1;
+    min-height: 44px;
+    scrollbar-width: none;
+  }
+  .game .moves {
+    display: flex;
+    gap: 6px;
+  }
+  .game .moves li {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    border: 0;
+    border-radius: 12px;
+    background: #fff;
+    padding-left: 10px;
+  }
+  .game .moves button {
+    padding: 0 8px;
   }
   .stage.review {
     --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 640px), 8px);
@@ -2148,6 +2228,89 @@ cg-board square.check {
   .method span {
     width: 26px;
     height: 26px;
+  }
+}
+
+/* Where both cards are tight, the number says enough without its bar. */
+@media (max-width: 960px), (max-height: 700px) {
+  .game .yours:has(+ .now:not(:empty)) .track {
+    display: none;
+  }
+  /* The chance comes first, so that a long explanation never pushes it out of view. */
+  .game .yours:has(+ .now:not(:empty)) > .say {
+    order: -2;
+  }
+  .game .yours:has(+ .now:not(:empty)) > .chance {
+    order: -1;
+  }
+  .game .yours:has(+ .now:not(:empty)) > p {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+}
+
+/* Small screens: both cards fit by saying the chance beside the title. */
+@media (max-width: 699px), (max-height: 560px) {
+  .stage.game aside {
+    gap: 8px;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) {
+    flex: 1 20 auto;
+    min-height: 64px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 14px;
+    gap: 4px 10px;
+  }
+  .stage.game .yours:not(:empty) + .now:not(:empty) {
+    flex: 0 1 auto;
+    min-height: 62px;
+    padding: 10px 14px;
+    gap: 4px;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) > * {
+    grid-column: 1 / -1;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) > .say {
+    grid-column: 1;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) > .chance {
+    grid-area: 1 / 2;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) .chance p {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 4px;
+    width: 108px;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+  .yours:has(+ .now:not(:empty)) .chance b {
+    font-size: 1.1rem;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) h2,
+  .stage.game .yours:not(:empty) + .now h2 {
+    font-size: 1.08rem;
+    line-height: 1.2;
+  }
+  /* The title needs the width more. The words keep the colour. */
+  .stage.game .yours:has(+ .now:not(:empty)) .tile {
+    display: none;
+  }
+  .stage.game .yours:not(:empty) + .now .tile {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) .under,
+  .stage.game .yours:not(:empty) + .now .under {
+    margin-top: 0;
+    font-size: 0.9rem;
+  }
+  .stage.game .yours:has(+ .now:not(:empty)) > p,
+  .stage.game .yours:not(:empty) + .now > p {
+    font-size: 0.96rem;
+    line-height: 1.3;
   }
 }
 

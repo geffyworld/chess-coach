@@ -21,6 +21,9 @@ export const PLAY_ON = 8;
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** Whether their move was the answer that made yours a mistake. */
+const answerTo = ({ reply, grade }: Advice, uci: string) => (reply && isSlip(grade) ? (uci === reply ? 'took it' : 'missed it') : null);
+
 export class Game {
   readonly chess: Chess;
   readonly saved: SavedGame;
@@ -69,6 +72,13 @@ export class Game {
       this.advice = last.advice;
       this.phase = 'paused';
       return;
+    }
+    // Coming back to a game brings back what the coach said about your last move.
+    const mine = this.chess.turn() === this.saved.me;
+    const note = mine ? this.noteAt(this.saved.moves.length - 2) : last;
+    if (note && this.saved.mode !== 'own') {
+      this.advice = note.advice;
+      if (mine) this.answer = answerTo(note.advice, this.saved.moves.at(-1)!);
     }
     void this.nextTurn();
   }
@@ -235,8 +245,7 @@ export class Game {
       this.changed();
       const [uci] = await Promise.all([opponentMove(this.engine, this.chess.fen(), LEVELS[this.saved.level], { last: this.saved.moves.at(-2) }), wait(600)]);
       if (id !== this.turnId) return;
-      const { advice } = this;
-      this.answer = advice?.reply && isSlip(advice.grade) ? (uci === advice.reply ? 'took it' : 'missed it') : null;
+      this.answer = this.advice && answerTo(this.advice, uci);
       this.push(uci);
       await this.nextTurn();
     });
