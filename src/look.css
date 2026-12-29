@@ -510,9 +510,11 @@ body::before,
   --mask-size: calc(420px * var(--zoom)) calc(420px * var(--zoom));
 }
 /* Thin shapes need a stronger colour to be seen. */
-[data-scene='stars'],
-[data-scene='contours'] {
+[data-scene='stars'] {
   --scene: color-mix(in srgb, var(--ink) 20%, var(--page));
+}
+[data-scene='contours'] {
+  --scene: color-mix(in srgb, var(--ink) 12%, var(--page));
 }
 html[data-scene='stars'][data-tone='dark'] {
   --scene: color-mix(in srgb, var(--ink) 34%, var(--page));
