@@ -6,7 +6,7 @@ import type { HabitId } from './habits.ts';
 import type { Engine, Line } from './engine.ts';
 import { LEVELS, opponentMove } from './opponent.ts';
 import { keyMoments } from './moments.ts';
-import { play as sound } from './sound.ts';
+import { play as sound, playMove } from './sound.ts';
 import { gaveAway, store, type FinishedGame, type Note, type Result, type SavedGame, type Settings } from './store.ts';
 
 /** mine: your turn. judging: the coach is checking your move. paused: a mistake you may take back. */
@@ -149,6 +149,7 @@ export class Game {
 
   takeBack(): void {
     if (!this.canTakeBack()) return;
+    sound('back');
     this.undo();
     if (this.chess.turn() !== this.saved.me) this.undo();
     for (const note of this.saved.notes) if (note.ply >= this.saved.moves.length) note.undone = true;
@@ -166,7 +167,7 @@ export class Game {
   private push(uci: string): void {
     const move = playUci(this.chess, uci);
     this.saved.moves.push(uci);
-    sound(move.captured ? 'capture' : 'move');
+    playMove(move, this.chess, { theirs: move.color !== this.saved.me });
   }
 
   private async guard(job: () => Promise<void>): Promise<void> {
@@ -216,7 +217,7 @@ export class Game {
       store.addMistakes(notes.filter(n => isSlip(n.advice.grade)));
       if (result !== 'stopped') store.didToday({ game: true });
     }
-    if (result === 'win') sound('win');
+    if (result !== 'stopped') sound(result);
     this.changed();
   }
 
@@ -319,6 +320,7 @@ export class Game {
       if (advice.pause && !this.chess.isGameOver()) {
         this.keep(this.saved);
         this.phase = 'paused';
+        sound('slip');
         this.changed();
         return;
       }
