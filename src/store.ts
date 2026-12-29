@@ -5,6 +5,7 @@ import { isSlip, type Advice } from './coach.ts';
 import { DRILLS, puzzleAt, puzzleCount, PUZZLE_KINDS, ROUND, type DrillId, type PuzzleId, type PuzzleKind } from './drills.ts';
 import { HABITS, type HabitId } from './habits.ts';
 import { FINISHES } from './finish.ts';
+import { PLAIN, cleanLook, type Look } from './look.ts';
 import { LESSONS } from './lessons.ts';
 import { LEVELS } from './opponent.ts';
 
@@ -68,6 +69,7 @@ export interface Settings {
   level: number;
   mode: Mode;
   sound: boolean;
+  look: Look;
 }
 
 /** A mistake of yours that comes back as a question. */
@@ -264,11 +266,12 @@ export const store = {
   saveGame: (game: SavedGame | null) => save('game', game),
 
   settings(): Settings {
-    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, ...load<Partial<Settings>>('settings', {}) };
+    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, look: PLAIN, ...load<Partial<Settings>>('settings', {}) };
     if (!LEVELS[settings.level]) settings.level = 0;
     if (!['guide', 'think', 'own'].includes(settings.mode)) settings.mode = 'guide';
     if (settings.color !== 'b') settings.color = 'w';
     settings.name = String(settings.name);
+    settings.look = cleanLook(settings.look);
     return settings;
   },
   saveSettings: (settings: Settings) => save('settings', settings),

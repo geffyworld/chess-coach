@@ -1,19 +1,4 @@
 :root {
-  --ink: #14233b;
-  --rail: #22344f;
-  --page: #e6eef7;
-  --line: #c9d6e5;
-  --edge: #8396b0;
-  --fill: #cfdceb;
-  --soft: #51617a;
-  --blue: #2456e6;
-  --red: #c9401b;
-  --red-soft: #f3b9a6;
-  --red-pale: #f8d3c6;
-  --amber: #a56200;
-  --green: #1d7a55;
-  --light: #edf2f8;
-  --dark: #8fa9c6;
   --rail-size: 100px;
   --t1: 120ms;
   --t2: 200ms;
@@ -21,7 +6,6 @@
   --t4: 600ms;
   --out: cubic-bezier(0.22, 0.8, 0.3, 1);
   --pop: cubic-bezier(0.3, 1.4, 0.5, 1);
-  color-scheme: light;
 }
 * {
   box-sizing: border-box;
@@ -38,6 +22,7 @@ body {
 }
 h1,
 h2,
+h3,
 p,
 ol,
 ul,
@@ -126,15 +111,15 @@ h1:focus {
 }
 .btn.main {
   background: var(--blue);
-  color: #fff;
+  color: var(--on);
 }
 .btn.plain {
-  background: #fff;
+  background: var(--card);
   box-shadow: inset 0 0 0 2px var(--edge);
 }
 .btn.danger {
   background: var(--red);
-  color: #fff;
+  color: var(--on);
 }
 .btn:disabled {
   opacity: 0.45;
@@ -154,7 +139,7 @@ a.tile-link:active {
 @media (hover: hover) {
   .btn.main:hover:enabled,
   a.btn.main:hover {
-    background: #1b47c6;
+    background: color-mix(in srgb, var(--blue) 84%, #000);
   }
   .btn.plain:hover:enabled,
   a.btn.plain:hover {
@@ -180,8 +165,8 @@ nav[aria-label='Main'] {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--nav);
+  color: var(--nav-ink);
 }
 nav[aria-label='Main'] img {
   width: 58px;
@@ -211,9 +196,10 @@ nav[aria-label='Main'] a:last-child {
 }
 nav[aria-label='Main'] a[aria-current] {
   background: var(--blue);
+  color: var(--on);
 }
 nav[aria-label='Main'] a:focus-visible {
-  outline-color: #fff;
+  outline-color: var(--on);
 }
 
 /* pages */
@@ -242,7 +228,7 @@ nav[aria-label='Main'] a:focus-visible {
   font-weight: 600;
 }
 .card {
-  background: #fff;
+  background: var(--card);
   border-radius: 22px;
   padding: 22px;
   display: grid;
@@ -270,11 +256,11 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .done > .dot {
   background: var(--green);
-  color: #fff;
+  color: var(--on);
 }
 .now > .dot {
   background: var(--blue);
-  color: #fff;
+  color: var(--on);
 }
 .meter {
   height: 12px;
@@ -386,7 +372,7 @@ nav[aria-label='Main'] a:focus-visible {
   min-height: 84px;
   padding: 12px 14px;
   border-radius: 18px;
-  background: #fff;
+  background: var(--card);
 }
 .today li.now {
   box-shadow: inset 0 0 0 3px var(--blue);
@@ -471,7 +457,7 @@ nav[aria-label='Main'] a:focus-visible {
   z-index: 1;
   width: 16px;
   height: 16px;
-  color: #fff;
+  color: var(--on);
   stroke-width: 3;
 }
 .days small {
@@ -516,7 +502,7 @@ nav[aria-label='Main'] a:focus-visible {
   padding: 16px 12px;
   border: 0;
   border-radius: 18px;
-  background: #fff;
+  background: var(--card);
   box-shadow: inset 0 0 0 2px var(--edge);
   font-weight: 700;
   font-size: 1.1rem;
@@ -534,7 +520,7 @@ nav[aria-label='Main'] a:focus-visible {
   padding: 3px 10px;
   border-radius: 20px;
   background: var(--green);
-  color: #fff;
+  color: var(--on);
   font-size: 0.85rem;
 }
 .about {
@@ -547,7 +533,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .pick[aria-pressed='true'] {
   box-shadow: inset 0 0 0 4px var(--blue);
-  background: #f1f5ff;
+  background: color-mix(in srgb, var(--blue) 7%, var(--card));
 }
 .setup .start .btn {
   justify-self: start;
@@ -574,7 +560,7 @@ nav[aria-label='Main'] a:focus-visible {
   min-height: 86px;
   padding: 12px 14px;
   border-radius: 18px;
-  background: #fff;
+  background: var(--card);
   box-shadow: inset 0 0 0 2px var(--edge);
   text-decoration: none;
   touch-action: manipulation;
@@ -602,7 +588,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .tile-link.half .dot {
   box-shadow: inset 0 0 0 3px var(--green);
-  background: #fff;
+  background: var(--card);
   color: var(--green);
 }
 .wins {
@@ -753,7 +739,7 @@ nav[aria-label='Main'] a:focus-visible {
   color: var(--green);
 }
 .games .loss {
-  color: #b83816;
+  color: var(--red);
 }
 
 /* settings */
@@ -763,7 +749,7 @@ nav[aria-label='Main'] a:focus-visible {
   padding: 0 16px;
   border: 2px solid var(--edge);
   border-radius: 14px;
-  background: #fff;
+  background: var(--card);
 }
 .full .notice {
   display: flex;
@@ -779,7 +765,7 @@ nav[aria-label='Main'] a:focus-visible {
   padding: 14px 18px;
   border-radius: 14px;
   background: var(--ink);
-  color: #fff;
+  color: var(--page);
   font-weight: 600;
 }
 
@@ -922,7 +908,7 @@ nav[aria-label='Main'] a:focus-visible {
   grid-column: 1 / -1;
   height: 16px;
   margin: -8px 0 -12px;
-  background: linear-gradient(#fff0, #fff);
+  background: linear-gradient(transparent, var(--card));
   pointer-events: none;
 }
 /* Your move keeps its card while their answer gets one of its own. Both are kept short, so that the moves have room. */
@@ -1037,12 +1023,12 @@ nav[aria-label='Main'] a:focus-visible {
 /* the coach */
 .won {
   background: var(--green);
-  color: #fff;
+  color: var(--on);
 }
 .won .tile {
   width: 64px;
   height: 64px;
-  background: #fff;
+  background: var(--card);
   color: var(--green);
 }
 /* A win fills its card. */
@@ -1075,7 +1061,7 @@ nav[aria-label='Main'] a:focus-visible {
   height: 50px;
   border-radius: 16px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on);
 }
 .tile svg {
   width: 28px;
@@ -1108,7 +1094,7 @@ nav[aria-label='Main'] a:focus-visible {
   background: var(--green);
 }
 .good .under {
-  color: #1d6a4b;
+  color: var(--green);
 }
 .recap {
   display: flex;
@@ -1186,7 +1172,7 @@ nav[aria-label='Main'] a:focus-visible {
   margin-top: 6px;
   border-radius: 14px;
   overflow: hidden;
-  background: var(--ink);
+  background: var(--track);
 }
 .track i {
   background: var(--blue);
@@ -1201,7 +1187,7 @@ nav[aria-label='Main'] a:focus-visible {
   background: var(--amber);
 }
 .weak .track u {
-  background: #efd09a;
+  background: var(--amber-soft);
 }
 .thinking {
   color: var(--soft);
@@ -1277,7 +1263,7 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .method [aria-current] span {
   background: var(--blue);
-  color: #fff;
+  color: var(--on);
 }
 
 /* moves */
@@ -1354,7 +1340,7 @@ nav[aria-label='Main'] a:focus-visible {
   margin-left: auto;
   border-radius: 50%;
   background: var(--green);
-  color: #fff;
+  color: var(--on);
 }
 .mark svg {
   width: 14px;
@@ -1382,7 +1368,7 @@ nav[aria-label='Main'] a:focus-visible {
   padding: 0;
   border: 0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   box-shadow: inset 0 0 0 2px var(--edge);
   font-weight: 800;
 }
@@ -1413,7 +1399,7 @@ nav[aria-label='Main'] a:focus-visible {
 .steps [aria-current] {
   background: var(--blue);
   box-shadow: none;
-  color: #fff;
+  color: var(--on);
 }
 .line {
   position: relative;
@@ -1557,7 +1543,7 @@ div.panel {
 }
 .options .yes {
   background: var(--green);
-  color: #fff;
+  color: var(--on);
   box-shadow: none;
 }
 .options .chosen {
@@ -1576,7 +1562,7 @@ div.panel {
   background: var(--page);
 }
 .result.yes {
-  background: #d6eee2;
+  background: var(--green-pale);
 }
 .result.no {
   background: var(--red-pale);
@@ -1600,7 +1586,7 @@ div.panel {
   margin-bottom: 8px;
   border-radius: 50%;
   background: var(--green);
-  color: #fff;
+  color: var(--on);
 }
 .takeaway .disc.blue {
   background: var(--blue);
@@ -1619,7 +1605,7 @@ div.panel {
   padding: 4px 14px;
   border-radius: 20px;
   background: var(--green);
-  color: #fff;
+  color: var(--on);
   font-weight: 700;
 }
 .takeaway p {
@@ -1644,19 +1630,19 @@ div.panel {
 cg-board {
   border-radius: 14px;
   overflow: hidden;
-  background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 25% 25%;
+  background: var(--photo) 0 0 / 100% 100%, conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 25% 25%;
 }
 cg-board square.last-move {
-  background: #ffd25799;
+  background: var(--last);
 }
 cg-board square.selected {
   background: #2456e680;
 }
 cg-board square.move-dest {
-  background: radial-gradient(#14233b66 20%, transparent 21%);
+  background: var(--dot);
 }
 cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0 78%, #14233b59 79%);
+  background: var(--take);
 }
 cg-board square.check {
   background: radial-gradient(#e5432a 0 25%, #e5432a99 60%, transparent 100%);
@@ -1664,7 +1650,7 @@ cg-board square.check {
 .cg-wrap coords {
   font: 700 12px/1 'Albert Sans Variable', sans-serif;
   opacity: 1;
-  color: #22344f;
+  color: var(--on-light);
 }
 .cg-wrap coords.files {
   left: 0;
@@ -1716,7 +1702,7 @@ cg-board square.check {
   gap: 8px;
   padding: 16px;
   border-radius: 20px;
-  background: #fff;
+  background: var(--card);
 }
 .promo p {
   grid-column: 1 / -1;
@@ -2173,7 +2159,7 @@ cg-board square.check {
     padding: 0;
     border: 2px solid var(--edge);
     border-radius: 14px;
-    background: #fff;
+    background: var(--card);
   }
   .step svg {
     width: 22px;
@@ -2233,7 +2219,7 @@ cg-board square.check {
     padding: 6px 10px 6px 12px;
     border: 2px solid var(--edge);
     border-radius: 14px;
-    background: #fff;
+    background: var(--card);
     font-size: 0.96rem;
     font-weight: 700;
     text-align: left;
@@ -2275,7 +2261,7 @@ cg-board square.check {
     bottom: -12px;
     height: 16px;
     margin: -8px 0 -12px;
-    background: linear-gradient(#fff0, #fff);
+    background: linear-gradient(transparent, var(--card));
     pointer-events: none;
   }
   .stage .coach.won::after {
@@ -2375,7 +2361,7 @@ cg-board square.check {
     margin: 0;
     min-height: 72px;
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    background: #fff;
+    background: var(--card);
     box-shadow: 0 -1px 0 var(--line), 0 12px 0 var(--page);
   }
   .stage .actions .btn {
@@ -2400,7 +2386,7 @@ cg-board square.check {
     gap: 2px;
     border: 0;
     border-radius: 12px;
-    background: #fff;
+    background: var(--card);
     padding-left: 10px;
   }
   .moves button {

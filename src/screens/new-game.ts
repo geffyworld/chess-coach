@@ -1,6 +1,7 @@
 /* Setting up a new game. */
 import { face } from '../faces.ts';
 import { Game } from '../game.ts';
+import { pieceSrc } from '../look.ts';
 import { LEVELS } from '../opponent.ts';
 import { offer } from '../plan.ts';
 import { store, type Mode } from '../store.ts';
@@ -51,7 +52,7 @@ export class NewGameScreen implements Screen {
       `<h2>Opponent</h2><div class="picks five">${LEVELS.map((l, i) => pick('level', String(i), level === i, `${face(i)}${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about"><b>${LEVELS[level].name}.</b> ${LEVELS[level].about}</p>`
     );
     put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div>`);
-    put(root, '.side-of', `<h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', '<img src="pieces/wk.svg" alt="">White')}${pick('color', 'b', color === 'b', '<img src="pieces/bk.svg" alt="">Black')}</div>`);
+    put(root, '.side-of', `<h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', `<img src="${pieceSrc('wk')}" alt="">White`)}${pick('color', 'b', color === 'b', `<img src="${pieceSrc('bk')}" alt="">Black`)}</div>`);
     put(root, '.start', button('start', 'Start game', 'main', { icon: 'play' }));
   }
 }

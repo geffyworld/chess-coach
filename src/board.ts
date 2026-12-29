@@ -5,6 +5,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Dests, Key } from '@lichess-org/chessground/types';
 import { Chess, type Color, type PieceSymbol } from 'chess.js';
 import { NAME } from './board-facts.ts';
+import { moveTime, pieceSrc } from './look.ts';
 import { calm, cap } from './ui.ts';
 
 export type Ink = 'red' | 'green' | 'blue' | 'amber';
@@ -22,6 +23,8 @@ export interface BoardState {
   arrows?: Arrow[];
   /** Squares to ring. */
   rings?: { square: string; color: Ink }[];
+  /** Shows where the piece on this square may go, as if it were picked up. */
+  held?: string;
 }
 
 interface Options {
@@ -59,7 +62,7 @@ export class Board {
     this.ground = Chessground(surface, {
       viewOnly: still,
       highlight: { lastMove: true, check: true },
-      animation: { duration: calm() ? 0 : 220 },
+      animation: { duration: calm() ? 0 : moveTime() },
       premovable: { enabled: false },
       drawable: { enabled: false, brushes: BRUSHES as never },
       movable: { showDests: true, events: { after: (from, to) => this.moved(from, to) } }
@@ -105,10 +108,11 @@ export class Board {
       setTimeout(() => this.box.classList.remove('swap'), 220);
     }
     this.ground.set({
-      animation: { enabled: !jump },
+      animation: { enabled: !jump, duration: calm() ? 0 : moveTime() },
       fen: state.fen,
       orientation: state.side === 'w' ? 'white' : 'black',
       turnColor: color,
+      highlight: { custom: new Map(state.held ? [[state.held as Key, 'selected'], ...chess.moves({ square: state.held as never, verbose: true }).map(m => [m.to, m.captured ? 'move-dest oc' : 'move-dest'] as [Key, string])] : []) },
       check: chess.isCheck(),
       lastMove: state.last ? [state.last.slice(0, 2) as Key, state.last.slice(2, 4) as Key] : [],
       selectable: { enabled: !!state.open },
@@ -174,7 +178,7 @@ export class Board {
     const promotes = chess.moves({ verbose: true }).some(m => m.from === from && m.to === to && m.promotion);
     if (!promotes) return this.onMove(from + to);
     this.promo.innerHTML = `<div role="dialog" aria-label="Turn your pawn into"><p>Turn your pawn into</p>${(['q', 'r', 'b', 'n'] as PieceSymbol[])
-      .map(p => `<button class="pick" data-piece="${p}"><img src="pieces/${side}${p}.svg" alt="">${cap(NAME[p])}</button>`)
+      .map(p => `<button class="pick" data-piece="${p}"><img src="${pieceSrc(side + p)}" alt="">${cap(NAME[p])}</button>`)
       .join('')}</div>`;
     this.promo.hidden = false;
     this.promo.querySelector('button')!.focus({ preventScroll: true });

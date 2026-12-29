@@ -4,6 +4,7 @@ import { NAME, playUci, say } from './board-facts.ts';
 import { GRADE_NAME, type Advice, type Grade } from './coach.ts';
 import { HABITS } from './habits.ts';
 import { habitIcon, icon, type IconName } from './icons.ts';
+import { pieceSrc } from './look.ts';
 import { cap } from './ui.ts';
 
 /** "They played knight to f3", "You castled" */
@@ -65,7 +66,7 @@ export function tracker(moves: string[], grade: (ply: number) => Grade | undefin
     const text = castles ? 'castles' : `${move.captured ? '<span aria-label="takes">×</span>' : ''}${move.to}`;
     const g = grade(ply);
     const sign = move.san.endsWith('#') ? '<em role="img" aria-label=", checkmate">#</em>' : move.san.endsWith('+') ? '<em role="img" aria-label=", check">+</em>' : '';
-    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}${castles ? ' castles' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="pieces/${move.color}${move.piece}.svg" alt="${cap(NAME[move.piece])}"><span>${text}${sign}</span>${move.promotion ? `<em><img src="pieces/${move.color}${move.promotion}.svg" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${g ? mark(g) : ''}</button>`;
+    return `<button data-act="look" data-value="${ply + 1}" class="${g === 'bad' ? 'slip' : ''}${castles ? ' castles' : ''}" ${on === ply + 1 ? 'aria-current="true"' : ''}><img src="${pieceSrc(move.color + move.piece)}" alt="${cap(NAME[move.piece])}"><span>${text}${sign}</span>${move.promotion ? `<em><img src="${pieceSrc(move.color + move.promotion)}" alt="becomes a ${NAME[move.promotion]}"></em>` : ''}${g ? mark(g) : ''}</button>`;
   });
   const rows: string[] = [];
   if (cells.length) cells.unshift(...gap);

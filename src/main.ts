@@ -1,11 +1,12 @@
 import '@fontsource-variable/albert-sans';
 import '@lichess-org/chessground/assets/chessground.base.css';
-import '@lichess-org/chessground/assets/chessground.cburnett.css';
+import './look.css';
 import './style.css';
 import type { DrillId } from './drills.ts';
 import { browserEngine } from './engine.ts';
 import { icon, type IconName } from './icons.ts';
 import { LESSONS } from './lessons.ts';
+import { applyLook } from './look.ts';
 import { FINISHES } from './finish.ts';
 import { Game } from './game.ts';
 import { FinishScreen } from './screens/finish.ts';
@@ -36,6 +37,7 @@ const shell = document.querySelector<HTMLElement>('#app')!;
 shell.innerHTML = `<nav aria-label="Main"><img src="pieces/wn.svg" alt="">${MENU.map(
   m => `<a href="#/${m.path}" data-tab="${m.tab}">${icon(m.icon)}${m.name}</a>`
 ).join('')}</nav><div class="full" role="status"></div><main></main>`;
+applyLook(store.settings().look);
 let root = shell.querySelector<HTMLElement>('main')!;
 let screen: Screen | null = null;
 
@@ -101,7 +103,7 @@ function find(name: string, id: string): Screen | null {
     case 'again':
       return openPlayOn(app, id);
     case 'settings':
-      return new SettingsScreen(app);
+      return new SettingsScreen(app, id);
   }
   return null;
 }
@@ -183,7 +185,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && list && opened !== day()) open();
 });
 whenFull(() => {
-  shell.querySelector('.full')!.innerHTML = `<p class="notice">This device is out of space. ${link('settings', 'Save a backup', 'plain')}</p>`;
+  shell.querySelector('.full')!.innerHTML = `<p class="notice">This device is out of space. ${link('settings/you', 'Save a backup', 'plain')}</p>`;
 });
 open();
 

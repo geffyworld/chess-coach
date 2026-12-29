@@ -1,8 +1,11 @@
-/* Keeps the app working without a connection. The build fills in VERSION and FILES: see vite.config.ts. */
+/* Keeps the app working without a connection. The build fills in the versions and lists: see vite.config.ts. */
 const APP = 'app-' + 'VERSION';
 // The engine is large and rarely changes, so a new version of the app doesn't download it again.
 const ENGINE = 'engine-stockfish-19-lite';
 const FILES = ['FILES'];
+// So does the art.
+const ART = 'art-' + 'ART_VERSION';
+const ART_FILES = ['ART_FILES'];
 const ENGINE_FILES = ['engine/stockfish-19-lite-single.js', 'engine/stockfish-19-lite-single.wasm'];
 
 self.addEventListener('install', event => {
@@ -10,6 +13,8 @@ self.addEventListener('install', event => {
     (async () => {
       const app = await caches.open(APP);
       await app.addAll(FILES.map(file => new Request(file, { cache: 'reload' })));
+      const art = await caches.open(ART);
+      if ((await art.keys()).length < ART_FILES.length) await art.addAll(ART_FILES);
       const engine = await caches.open(ENGINE);
       for (const file of ENGINE_FILES) if (!(await engine.match(file))) await engine.add(file);
       await self.skipWaiting();
@@ -21,7 +26,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys())
-        if ((name.startsWith('app-') || name.startsWith('engine-')) && name !== APP && name !== ENGINE) await caches.delete(name);
+        if (/^(app|art|engine)-/.test(name) && ![APP, ART, ENGINE].includes(name)) await caches.delete(name);
       await self.clients.claim();
     })()
   );
