@@ -864,6 +864,58 @@ nav[aria-label='Main'] a:focus-visible {
 .game .actions .btn {
   min-height: 50px;
 }
+/* Only a phone shows one card at a time, with a way through the moves under the board. */
+.step,
+.verdict {
+  display: none;
+}
+.sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 76dvh;
+  margin: auto 0 0;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--page);
+  color: inherit;
+  overflow: hidden;
+}
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sheet::backdrop {
+  background: #14233b99;
+}
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet .list {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sheet .moves,
+.sheet .moves li {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  background: none;
+}
+.sheet .moves li {
+  grid-template-columns: 34px minmax(0, 1.12fr) minmax(0, 1fr);
+}
+.sheet .moves button {
+  min-height: 46px;
+  padding: 0 8px;
+}
+.sheet .moves .mark {
+  margin-left: auto;
+}
 /* A soft edge shows that there is more to read. */
 .game .yours:not(:empty)::after {
   content: '';
@@ -1242,7 +1294,6 @@ nav[aria-label='Main'] a:focus-visible {
   display: grid;
   grid-template-columns: 26px minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: center;
-  border-top: 1px solid var(--line);
 }
 .moves li > span {
   color: var(--soft);
@@ -1734,7 +1785,7 @@ cg-board square.check {
 }
 
 /* iPad held upright */
-@media (min-width: 700px) and (max-width: 960px) and (min-height: 700px) {
+@media (min-width: 700px) and (max-width: 960px) and (min-height: 700px), (min-width: 961px) and (max-width: 1100px) and (orientation: portrait) {
   .stage {
     --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 440px), 8px);
     grid-template-columns: minmax(0, var(--board));
@@ -1766,51 +1817,43 @@ cg-board square.check {
   .review .against {
     grid-column: 1 / -1;
   }
-  .stage.game .coach {
-    grid-column: 1 / -1;
-    min-height: 0;
-  }
   .stage.game {
-    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 532px), 8px);
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 488px), 8px);
     grid-template-columns: minmax(0, calc(100vw - var(--rail-size) - 40px));
   }
   .stage.game .boardbox {
     width: var(--board);
     justify-self: center;
   }
-  /* The two cards stand side by side, over a few lines of moves. The height never changes, so the board stays put. */
+  /* The cards share the left column and fill it, beside the moves. The height never changes, so the board stays put. */
   .stage.game aside {
-    height: 474px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    gap: 12px;
+    height: 430px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: 44px minmax(0, auto) minmax(0, auto) 50px;
+    align-content: stretch;
+    gap: 12px 18px;
   }
-  .stage.game .pair .coach {
-    grid-column: auto;
+  .stage.game .coach {
+    grid-area: 2 / 1 / 4 / 2;
+    min-height: 0;
+    align-content: safe center;
+  }
+  .stage.game .pair .yours {
+    grid-area: 2 / 1;
+  }
+  .stage.game .pair .now {
+    grid-area: 3 / 1;
+  }
+  .game .pair .coach > p {
+    font-size: 1.06rem;
   }
   .game .movebox {
-    grid-column: 1 / -1;
-    height: 122px;
+    grid-area: 2 / 2 / 4 / 3;
+    height: 0;
+    min-height: 100%;
   }
   .stage.game .actions .btn {
     min-height: 50px;
-  }
-  .game .moves {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .game .moves li {
-    display: flex;
-    flex: none;
-    gap: 2px;
-    border: 0;
-    border-radius: 12px;
-    background: #fff;
-    padding-left: 10px;
-  }
-  .game .moves button {
-    padding: 0 8px;
   }
   .stage.review {
     --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 640px), 8px);
@@ -1858,6 +1901,28 @@ cg-board square.check {
     grid-template-columns: repeat(3, auto);
     justify-content: space-between;
     font-size: 1.05rem;
+  }
+}
+/* A smaller iPad held upright needs more height for the same words. */
+@media (min-width: 700px) and (max-width: 800px) and (min-height: 700px) {
+  .stage.game {
+    --board: round(down, min(100vw - var(--rail-size) - 40px, 100dvh - 520px), 8px);
+  }
+  .stage.game aside {
+    height: 462px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 12px 14px;
+  }
+  .game .pair .coach > p {
+    font-size: 1rem;
+  }
+  .game .moves .check {
+    font-size: 0;
+  }
+  .game .moves .check::after {
+    content: '+';
+    font-size: 1rem;
+    font-weight: 800;
   }
 }
 
@@ -2082,6 +2147,82 @@ cg-board square.check {
   .stage.work .boardbox {
     width: round(down, min(100vw, 100dvh - 350px), 8px);
   }
+  .stage.game .boardbox {
+    width: round(down, min(100vw, 100dvh - 376px), 8px);
+  }
+  /* The latest moves, with a step back, a step forward and the whole list. */
+  .stage.game .movebox {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    gap: 6px;
+    overflow: visible;
+  }
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    border: 2px solid var(--edge);
+    border-radius: 14px;
+    background: #fff;
+  }
+  .step svg {
+    width: 22px;
+    height: 22px;
+  }
+  .step:disabled {
+    opacity: 0.4;
+  }
+  .game .strip {
+    position: relative;
+    overflow: auto;
+    scrollbar-width: none;
+    border-radius: 12px;
+  }
+  .game .strip button {
+    min-height: 44px;
+  }
+  .stage.game .pair .now:not(:empty),
+  .stage.game .pair.waiting .yours:not(:empty) {
+    display: grid;
+    flex: 1 1 auto;
+  }
+  .stage.game .pair .yours:has(+ .now:not(:empty)),
+  .stage.game .pair.waiting .now {
+    display: none;
+  }
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 9px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 6px 10px 6px 12px;
+    border: 2px solid var(--edge);
+    border-radius: 14px;
+    background: #fff;
+    font-size: 0.96rem;
+    font-weight: 700;
+    text-align: left;
+  }
+  .verdict .mark {
+    margin: 0;
+  }
+  .verdict b {
+    margin-left: auto;
+  }
+  .game .pair .verdict .track {
+    flex: 0 0 100%;
+    height: 7px;
+    margin: 0;
+  }
+  .verdict > svg {
+    width: 18px;
+    height: 18px;
+  }
   .stage .movebox {
     order: 0;
     flex: none;
@@ -2236,72 +2377,6 @@ cg-board square.check {
 
 /* phone with Safari's bars: the words come first */
 @media (max-width: 699px) and (max-height: 720px) {
-  /* The moves stand beside the board, which leaves the rest for the words. */
-  .stage.game {
-    --board: round(down, min(100vw - 110px, 100dvh - 384px), 8px);
-    position: relative;
-  }
-  .stage.game .boardbox {
-    align-self: flex-start;
-    width: var(--board);
-  }
-  .stage.game .movebox {
-    position: absolute;
-    top: 60px;
-    left: calc(var(--board) + 3px);
-    right: 4px;
-    height: var(--board);
-    margin: 0;
-  }
-  .game .moves {
-    display: block;
-  }
-  .game .moves li {
-    display: grid;
-    grid-template-columns: 15px minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 0;
-    padding: 0;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-  }
-  .game .moves li > span {
-    font-size: 0.7rem;
-  }
-  .game .moves button {
-    min-height: 32px;
-    padding: 0 1px 0 2px;
-    gap: 0;
-    font-size: 0.74rem;
-  }
-  .game .moves .castles {
-    padding-left: 1px;
-    letter-spacing: -0.04em;
-    font-size: 0.64rem;
-  }
-  .game .moves img {
-    display: none;
-  }
-  .game .moves .mark {
-    width: 12px;
-    height: 12px;
-    margin: 0 0 0 1px;
-  }
-  .game .moves .mark svg {
-    width: 8px;
-    height: 8px;
-  }
-  .game .moves :is(.check, .mate) {
-    font-size: 0;
-  }
-  .game .moves :is(.check, .mate)::after {
-    content: '+';
-    font-size: 0.74rem;
-    font-weight: 800;
-  }
-  .game .moves .mate::after {
-    content: '#';
-  }
   .stage .coach,
   .stage .panel {
     padding: 10px 14px;
@@ -2352,8 +2427,45 @@ cg-board square.check {
   }
 }
 
-/* Small screens: the words need all the room there is. */
-@media (max-width: 699px), (max-height: 560px) {
+/* A phone with Safari's bars: small gaps, so that more of the words fit. */
+@media (max-width: 699px) and (max-height: 759px) {
+  .stage.game .pair .coach {
+    padding: 10px 14px;
+    gap: 4px 10px;
+  }
+  .stage.game .pair h2 {
+    font-size: 1.08rem;
+  }
+  .stage.game .pair .coach > p {
+    font-size: 0.96rem;
+    line-height: 1.3;
+  }
+  .stage.game .pair .track {
+    height: 7px;
+    margin: 1px 0;
+  }
+}
+
+/* A tall phone has room for bigger words. */
+@media (max-width: 699px) and (min-height: 760px) {
+  .game .pair h2 {
+    font-size: 1.18rem;
+  }
+  .game .pair .coach {
+    padding: 16px;
+    gap: 10px;
+  }
+  .game .pair .coach > p {
+    font-size: 1.1rem;
+  }
+  .verdict {
+    margin-top: 8px;
+    padding: 11px 12px;
+  }
+}
+
+/* A phone on its side: the words need all the room there is. */
+@media (max-height: 560px) and (min-width: 700px) {
   .stage.game .pair {
     gap: 8px;
   }

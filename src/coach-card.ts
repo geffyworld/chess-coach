@@ -17,13 +17,20 @@ export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'go
 
 export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
 
+/** The winning chance as a bar, with what the move gave up in a lighter colour. */
+export function track(advice: Advice): string {
+  const before = Math.round(advice.before);
+  const after = Math.round(advice.after);
+  return `<span class="track" aria-hidden="true"><i style="width:${after}%"></i>${before - after >= 3 ? `<u style="width:${before - after}%"></u>` : ''}</span>`;
+}
+
 export function chance(advice: Advice): string {
   const before = Math.round(advice.before);
   const after = Math.round(advice.after);
   const fell = before - after >= 3;
   return `<div class="chance ${fell ? tone(advice.grade) : ''}">
     <p>Winning chance ${fell ? `<span>${before}%</span>${icon('forward')}` : ''}<b>${after}%</b></p>
-    <div class="track" aria-hidden="true"><i style="width:${after}%"></i>${fell ? `<u style="width:${before - after}%"></u>` : ''}</div></div>`;
+    ${track(advice)}</div>`;
 }
 
 /** The explanation already names the better move. */
