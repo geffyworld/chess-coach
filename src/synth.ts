@@ -5,60 +5,25 @@ export type BoardSound = 'move' | 'reply' | 'capture' | 'castle' | 'back';
 /** Said by the coach. Each has its own little tune. */
 export type Cue = 'check' | 'promote' | 'slip' | 'right' | 'wrong' | 'done' | 'win' | 'loss' | 'draw';
 export type Sound = BoardSound | Cue;
-export type Kit = 'wood' | 'glass' | 'stone';
 
 /** One ringing part of a sound: pitch in Hz, loudness, and how long until it has all but gone, in seconds. */
 type Part = [pitch: number, level: number, length: number];
 /** Notes of a tune: when, which (as a MIDI number), how loud. */
 type Tune = [at: number, note: number, level: number][];
 
-interface Voice {
+/** Weighted wooden pieces with felt under them, and a marimba for the coach. */
+const VOICE = {
   /** A piece touching the board: its parts, and how much of the click of the contact comes through. */
-  piece: Part[];
-  click: { level: number; tone: number; length: number };
+  piece: [[196, 0.55, 0.12], [415, 0.9, 0.1], [742, 0.6, 0.07], [1180, 0.42, 0.045], [1930, 0.24, 0.028], [2870, 0.12, 0.018]] as Part[],
+  click: { level: 0.5, tone: 2600, length: 0.004 },
   /** Two pieces touching. */
-  clack: Part[];
-  /** The instrument for the coach's tunes. Pitches are multiples of the note. */
-  note: Part[];
+  clack: [[1240, 0.6, 0.05], [2080, 0.55, 0.035], [3150, 0.3, 0.022]] as Part[],
+  /** The marimba. Pitches are multiples of the note. */
+  note: [[1, 1, 0.75], [3.93, 0.26, 0.16], [9.2, 0.07, 0.05], [0.5, 0.1, 0.4]] as Part[],
   /** Seconds a note takes to speak. */
-  attack: number;
+  attack: 0.003,
   /** How much the room answers. */
-  room: number;
-  /** Semitones to move every tune by. */
-  shift: number;
-}
-
-const VOICES: Record<Kit, Voice> = {
-  // Weighted wooden pieces with felt under them, and a marimba.
-  wood: {
-    piece: [[196, 0.55, 0.12], [415, 0.9, 0.1], [742, 0.6, 0.07], [1180, 0.42, 0.045], [1930, 0.24, 0.028], [2870, 0.12, 0.018]],
-    click: { level: 0.5, tone: 2600, length: 0.004 },
-    clack: [[1240, 0.6, 0.05], [2080, 0.55, 0.035], [3150, 0.3, 0.022]],
-    note: [[1, 1, 0.75], [3.93, 0.26, 0.16], [9.2, 0.07, 0.05], [0.5, 0.1, 0.4]],
-    attack: 0.003,
-    room: 0.16,
-    shift: 0
-  },
-  // Soft rounded taps, and small glass bells.
-  glass: {
-    piece: [[262, 0.8, 0.11], [524, 0.75, 0.085], [1046, 0.26, 0.05], [1570, 0.1, 0.03]],
-    click: { level: 0.14, tone: 1500, length: 0.006 },
-    clack: [[1046, 0.5, 0.07], [1568, 0.4, 0.06], [2350, 0.14, 0.04]],
-    note: [[1, 1, 1.3], [2.002, 0.3, 0.9], [2.76, 0.16, 0.5], [5.4, 0.07, 0.22]],
-    attack: 0.005,
-    room: 0.3,
-    shift: 5
-  },
-  // Heavy stone pieces on a thick board, and a piano with felt on its hammers.
-  stone: {
-    piece: [[148, 0.7, 0.1], [610, 0.45, 0.05], [1390, 0.5, 0.04], [2540, 0.42, 0.03], [3980, 0.26, 0.02], [5600, 0.12, 0.012]],
-    click: { level: 0.6, tone: 4800, length: 0.0025 },
-    clack: [[2210, 0.6, 0.06], [3620, 0.5, 0.045], [5480, 0.26, 0.03]],
-    note: [[1, 1, 1.5], [2.001, 0.42, 0.95], [3.004, 0.2, 0.6], [4.01, 0.09, 0.4], [5.02, 0.04, 0.25]],
-    attack: 0.009,
-    room: 0.22,
-    shift: -5
-  }
+  room: 0.16
 };
 
 /** Good news climbs, bad news steps down gently, a draw is two equal notes, and only a win gets a long tune. All in one key, so that no two clash. */
@@ -94,11 +59,10 @@ function chance(seed: number): () => number {
 /**
  * One sound, as a wave between -1 and 1. No two pieces land quite alike, so ask for a different `take` each time.
  */
-export function draw(kit: Kit, sound: Sound, rate: number, take = 0): Float32Array<ArrayBuffer> {
-  const voice = VOICES[kit];
+export function draw(sound: Sound, rate: number, take = 0): Float32Array<ArrayBuffer> {
   const tune = TUNES[sound as Cue];
   const random = chance(take + 1);
-  const last = tune ? tune.at(-1)![0] + Math.max(...voice.note.map(p => p[2])) : 0.3;
+  const last = tune ? tune.at(-1)![0] + Math.max(...VOICE.note.map(p => p[2])) : 0.3;
   const wave = new Float32Array(Math.ceil((last + 0.15) * rate));
 
   const ring = (at: number, [pitch, level, length]: Part, attack: number) => {
@@ -126,8 +90,8 @@ export function draw(kit: Kit, sound: Sound, rate: number, take = 0): Float32Arr
   };
   const land = (at: number, level: number, pitch = 1) => {
     pitch *= 1 + random() * 0.025;
-    for (const [p, l, length] of voice.piece) ring(at, [p * pitch * (1 + random() * 0.006), l * level * (1 + random() * 0.15), length], 0.0008);
-    noise(at, voice.click.level * level * 2, voice.click.tone, voice.click.length);
+    for (const [p, l, length] of VOICE.piece) ring(at, [p * pitch * (1 + random() * 0.006), l * level * (1 + random() * 0.15), length], 0.0008);
+    noise(at, VOICE.click.level * level * 2, VOICE.click.tone, VOICE.click.length);
   };
   /** A real piece rocks once before it stands still. */
   const settle = (at: number, level: number, pitch = 1) => {
@@ -137,12 +101,12 @@ export function draw(kit: Kit, sound: Sound, rate: number, take = 0): Float32Arr
 
   if (tune)
     for (const [at, note, level] of tune) {
-      const pitch = 440 * 2 ** ((note + voice.shift - 69) / 12);
-      for (const [times, l, length] of voice.note) ring(at, [pitch * times, l * level, length], voice.attack);
+      const pitch = 440 * 2 ** ((note - 69) / 12);
+      for (const [times, l, length] of VOICE.note) ring(at, [pitch * times, l * level, length], VOICE.attack);
     }
   else if (sound === 'capture') {
-    for (const part of voice.clack) ring(0, [part[0] * (1 + random() * 0.02), part[1] * 0.75, part[2]], 0.0006);
-    noise(0, voice.click.level, voice.click.tone * 1.3, voice.click.length);
+    for (const part of VOICE.clack) ring(0, [part[0] * (1 + random() * 0.02), part[1] * 0.75, part[2]], 0.0006);
+    noise(0, VOICE.click.level, VOICE.click.tone * 1.3, VOICE.click.length);
     settle(0.062, 1, 0.94);
   } else if (sound === 'castle') {
     settle(0, 0.85);
@@ -160,7 +124,7 @@ export function draw(kit: Kit, sound: Sound, rate: number, take = 0): Float32Arr
     let low = 0;
     for (let i = shift; i < wave.length; i++) {
       low += (dry[i - shift] - low) * 0.35;
-      wave[i] += low * voice.room * 0.8 ** n;
+      wave[i] += low * VOICE.room * 0.8 ** n;
     }
   });
   const level = Math.min(LEVEL[sound] / loudness(wave, rate), 0.9 / wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0));

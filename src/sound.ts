@@ -1,10 +1,9 @@
 /* Plays the app's sounds. src/synth.ts draws them. */
 import type { Chess, Move } from 'chess.js';
 import { store } from './store.ts';
-import { draw, type Kit, type Sound } from './synth.ts';
+import { draw, type Sound } from './synth.ts';
 import { calm } from './ui.ts';
 
-const KIT: Kit = 'wood';
 /** Pieces land differently each time. The coach's tunes are always the same. */
 const TAKES = 4;
 /** How long a sound needs to itself before the coach may speak, in seconds. */
@@ -44,7 +43,7 @@ function buffer(sound: Sound, take: number): AudioBuffer {
   const key = `${sound}${take}`;
   let made = drawn.get(key);
   if (!made) {
-    const wave = draw(KIT, sound, audio!.sampleRate, take);
+    const wave = draw(sound, audio!.sampleRate, take);
     made = audio!.createBuffer(1, wave.length, audio!.sampleRate);
     made.copyToChannel(wave, 0);
     drawn.set(key, made);
