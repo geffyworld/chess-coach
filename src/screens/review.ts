@@ -9,13 +9,16 @@ import { HABITS, type HabitId } from '../habits.ts';
 import { icon } from '../icons.ts';
 import { practice, stuckHabits } from '../plan.ts';
 import { store, type FinishedGame, type Note } from '../store.ts';
-import { button, link, plural, put, tell, topRow, toTop, type App, type Screen } from '../ui.ts';
+import { button, calm, link, plural, put, tell, topRow, toTop, type App, type Screen } from '../ui.ts';
 import { PlayScreen, RESULT } from './play.ts';
 
 const W = 300;
 const H = 76;
 /** More moments than this don't fit side by side. */
 const ROW = 5;
+/** Playing through the game to another moment: the longest for one move, and for all of them, in milliseconds. */
+const STEP = 150;
+const WALK = 1800;
 
 /** Your winning chance after each of your moves, with a dot on every key moment. */
 export function chanceLine({ chances, key }: Pick<FinishedGame, 'chances' | 'key'>, on: number): string {
@@ -47,6 +50,14 @@ export class ReviewScreen implements Screen {
   private ending = false;
   /** Habits that this game showed have stuck. Said once. */
   private stuck: HabitId[] = [];
+  /** The position before every move, and the last one. */
+  private fens: string[];
+  /** How many moves the board has played, and what it shows. */
+  private ply = 0;
+  private shown = '';
+  /** Where the board is walking to, and its next step. */
+  private goal = 0;
+  private walk: ReturnType<typeof setTimeout> | undefined;
 
   constructor(app: App, game: FinishedGame, moment?: number) {
     this.app = app;
@@ -55,9 +66,12 @@ export class ReviewScreen implements Screen {
     this.trials = moment !== undefined && kept?.id === game.id ? kept.trials.map(t => (t?.done ? t : null)) : game.key.map(() => null);
     kept = { id: game.id, trials: this.trials };
     if (!game.key.length) this.looking = game.moves.length;
+    const chess = new Chess();
+    this.fens = [chess.fen(), ...game.moves.map(uci => (playUci(chess, uci), chess.fen()))];
   }
 
   close(): void {
+    clearTimeout(this.walk);
     this.board?.close();
   }
 
@@ -118,6 +132,7 @@ export class ReviewScreen implements Screen {
 
   draw(root: HTMLElement): void {
     const { game, at, looking } = this;
+    const first = !this.board;
     if (!this.board) {
       const share = game.dropped === undefined ? '' : `Pieces given away: ${game.dropped}`;
       root.innerHTML = `<div class="stage review"><div class="boardbox"></div><aside aria-label="Review">
@@ -144,7 +159,35 @@ export class ReviewScreen implements Screen {
     put(root, '.actions', this.actions());
     const list = tracker(game.moves, ply => this.gradeAt(ply), looking ?? (this.ending ? game.moves.length : game.key[at].ply + 1));
     followMoves(root.querySelector('.movebox')!, put(root, '.movebox', list));
-    this.board.set(this.view());
+    this.travel(first);
+  }
+
+  /** Plays quickly through the moves between the position on the board and the one to show. */
+  private travel(first: boolean): void {
+    const { game, fens } = this;
+    const to = this.looking ?? (this.ending ? game.moves.length : game.key[this.at].ply);
+    // On its way there already. It shows the latest view when it arrives.
+    if (this.walk !== undefined && to === this.goal) return;
+    clearTimeout(this.walk);
+    this.walk = undefined;
+    this.goal = to;
+    const show = (state: BoardState) => {
+      this.shown = state.fen;
+      this.board!.set(state);
+    };
+    if (first || to === this.ply || calm()) {
+      this.ply = to;
+      return show(this.view());
+    }
+    const within = Math.min(STEP, WALK / Math.abs(to - this.ply));
+    const step = () => {
+      // A move that you tried goes back first.
+      if (this.shown === fens[this.ply]) this.ply += Math.sign(to - this.ply);
+      const there = this.ply === to;
+      show(there ? { ...this.view(), within } : { fen: fens[this.ply], side: game.me, last: game.moves[this.ply - 1], within });
+      this.walk = there ? undefined : setTimeout(step, within);
+    };
+    step();
   }
 
   private steps(on: number): string {
@@ -164,10 +207,8 @@ export class ReviewScreen implements Screen {
   private view(): BoardState {
     const { game, looking, trial } = this;
     if (looking !== null || this.ending) {
-      const chess = new Chess();
       const shown = looking ?? game.moves.length;
-      for (const uci of game.moves.slice(0, shown)) playUci(chess, uci);
-      return { fen: chess.fen(), side: game.me, last: game.moves[shown - 1] };
+      return { fen: this.fens[shown], side: game.me, last: game.moves[shown - 1] };
     }
     if (trial) return trial.board();
     const { fen, move, advice } = game.key[this.at];
