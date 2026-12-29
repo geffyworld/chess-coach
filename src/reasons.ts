@@ -1,11 +1,12 @@
 /* Why a move is good, in one short phrase read off the board. Says nothing when no simple fact explains it. */
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
-import { both,
-  NAME, VALUE, atHome, between, captureGain, forkTargets, gainOf, hasMate, isEndgame, isFree, isPassed, kingRoom, other, material, passTurn, playUci, prizes
+import {
+  NAME, VALUE, atHome, between, captureGain, gainOf, hasMate, isEndgame, isFree, isPassed, kingRoom, other, material, moveFrom, passTurn, playUci, prizes
 } from './board-facts.ts';
+import { tactic, type TacticKind } from './tactics.ts';
 
 export type ReasonKind =
-  | 'mate' | 'promote' | 'back' | 'win' | 'fork' | 'stop' | 'castle' | 'save' | 'swap' | 'develop' | 'centre' | 'attack' | 'box' | 'run' | 'king' | 'check' | 'line' | 'reach' | 'answer'
+  | TacticKind | 'mate' | 'promote' | 'back' | 'win' | 'stop' | 'castle' | 'save' | 'swap' | 'develop' | 'centre' | 'attack' | 'box' | 'run' | 'king' | 'check' | 'line' | 'reach' | 'answer'
   | 'guard' | 'open' | 'air' | 'keep' | 'pair' | 'push' | 'offer';
 
 /** The move before this one. `captured` names the piece it took, when known. */
@@ -163,10 +164,19 @@ const queens = (chess: Chess): boolean =>
 /** The same reason told about the other side. */
 export const theirReason = ({ text }: Reason): string =>
   text
-    .replace(/, which helps.*/, '')
+    .replace(/, which helps[^.]*/, '')
     .replace(/\b(their|your|you are|you come|you lose|helps you|they must)\b/g, m => ({ their: 'your', your: 'their', 'you are': 'they are', 'you come': 'they come', 'you lose': 'they lose', 'helps you': 'helps them', 'they must': 'you must' })[m]!);
 
+/** Moves with a plain reason of their own, which may hide a lesson worth hearing too. */
+const PLAIN: ReasonKind[] = ['win', 'back', 'swap', 'save', 'answer', 'castle'];
+
 export function reasonFor(fen: string, uci: string, winning = false, last?: LastMove): Reason | null {
+  const reason = plainReason(fen, uci, winning, last);
+  const idea = reason && PLAIN.includes(reason.kind) ? tactic(fen, moveFrom(fen, uci)) : null;
+  return idea ? { ...reason!, text: `${reason!.text}. It also ${idea.text}` } : reason;
+}
+
+function plainReason(fen: string, uci: string, winning: boolean, last?: LastMove): Reason | null {
   const chess = new Chess(fen);
   const me = chess.turn();
   const position = new Chess(fen);
@@ -181,8 +191,8 @@ export function reasonFor(fen: string, uci: string, winning = false, last?: Last
   if (back && back.net !== null && back.net <= 0) return say('back', back.net === 0 ? 'takes back, so nothing is lost' : 'takes back, so you lose less');
   if (back) return say('back', back.net ? 'takes back, and you come out ahead' : 'takes back what they took');
   if (gain > 0) return say('win', isFree(chess, move) ? `wins the ${NAME[move.captured!]} for free` : `takes the ${NAME[move.captured!]}, and you come out ahead`);
-  const targets = forkTargets(position, move.to);
-  if (targets.length) return say('fork', `attacks ${both(targets, 'their')} at the same time`);
+  const idea = tactic(fen, move);
+  if (idea?.kind === 'fork') return say('fork', idea.text);
   if (chess.isCheck()) {
     if (move.captured && move.piece !== 'k') return say('answer', 'takes the piece that gives check');
     return say('answer', move.piece === 'k' ? 'moves your king out of check' : 'blocks the check');
@@ -203,6 +213,7 @@ export function reasonFor(fen: string, uci: string, winning = false, last?: Last
     const after = kingRoom(position);
     if (after < before) return say('box', !after ? 'leaves their king nowhere to go' : after <= 3 ? `leaves their king only ${after} ${after === 1 ? 'square' : 'squares'}` : 'takes squares away from their king');
   }
+  if (idea) return say(idea.kind, idea.text);
   const target = newTarget(chess, position, move);
   if (target) return say('attack', `attacks their ${NAME[position.get(target)!.type]} on ${target}`);
   if (chess.moveNumber() <= 12 && atHome(chess, me).includes(move.from)) return say('develop', `brings out a new ${NAME[move.piece]}`);

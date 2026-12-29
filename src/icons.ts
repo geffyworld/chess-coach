@@ -26,6 +26,7 @@ const PATHS = {
   castle: '<path d="M6 19.5h12M7 19.5l1-9h8l1 9M6 10.5v-6h3v2h2v-2h2v2h2v-2h3v6z"/>',
   fork: '<path d="M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M19 12V7h-5"/>',
   pin: '<path d="M12 15v6M8 3h8M9 3v6l-3 4v2h12v-2l-3-4V3"/>',
+  line: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/>',
   window: '<path d="M5 4h14v16H5zM12 4v16M5 12h14"/>',
   swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -37,6 +38,6 @@ export const icon = (name: IconName) => `<svg viewBox="0 0 24 24" aria-hidden="t
 
 const HABIT_ICON: Record<HabitId, IconName> = {
   threat: 'eye', guard: 'shield', forcing: 'bolt', count: 'scale', develop: 'sun', king: 'castle',
-  fork: 'fork', pin: 'pin', air: 'window', trade: 'swap', endgame: 'up', finish: 'flag'
+  fork: 'fork', pin: 'pin', behind: 'line', air: 'window', trade: 'swap', endgame: 'up', finish: 'flag'
 };
 export const habitIcon = (id: HabitId | null) => icon(id ? HABIT_ICON[id] : 'star');
