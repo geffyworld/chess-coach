@@ -1,5 +1,6 @@
 import { play, unlockSound } from '../sound.ts';
 import { day, store } from '../store.ts';
+import { actMusic, drawMusic } from './music-card.ts';
 import { button, escape, put, type App, type Screen } from '../ui.ts';
 
 export class SettingsScreen implements Screen {
@@ -25,6 +26,7 @@ export class SettingsScreen implements Screen {
       play('move');
       play('right');
     }
+    actMusic(action, value);
     if (action === 'ask-erase') this.erasing = true;
     if (action === 'cancel') this.erasing = false;
     if (action === 'erase') {
@@ -71,6 +73,7 @@ export class SettingsScreen implements Screen {
       root.innerHTML = `<div class="page narrow settings"><header><h1 tabindex="-1">Settings</h1></header><div class="said" role="status"></div>
         <section class="card"><label for="name"><h2>Your name</h2></label><input id="name" autocomplete="given-name" maxlength="30" value="${escape(name)}"></section>
         <section class="card sound"></section>
+        <section class="card music"></section>
         <section class="card"><h2>Backup</h2><p>Your games and progress are saved on this device only. A backup file lets you move them to another one.</p>
           <div class="row">${button('backup', 'Save a backup', 'main', { icon: 'up' })}${button('load', 'Load a backup', 'plain', { icon: 'undo' })}<input type="file" accept="application/json,.json" hidden></div></section>
         <section class="card erase"></section>
@@ -91,8 +94,9 @@ export class SettingsScreen implements Screen {
     put(
       root,
       '.sound',
-      `<h2>Sound</h2><div class="picks two">${['On', 'Off'].map(v => `<button class="pick" data-act="sound" data-value="${v}" aria-pressed="${sound === (v === 'On')}">${v}</button>`).join('')}</div>`
+      `<h2>Sound effects</h2><div class="picks two">${['On', 'Off'].map(v => `<button class="pick" data-act="sound" data-value="${v}" aria-pressed="${sound === (v === 'On')}">${v}</button>`).join('')}</div>`
     );
+    drawMusic(root);
     put(
       root,
       '.erase',

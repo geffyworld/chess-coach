@@ -782,6 +782,100 @@ nav[aria-label='Main'] a:focus-visible {
   font-weight: 600;
 }
 
+/* music */
+.tracks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* An odd one out leads the list, instead of leaving a hole at the end. */
+.tracks .pick:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+.tracks .pick {
+  min-height: 58px;
+  padding: 8px;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+.bars i {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+  animation: bars 1.1s ease-in-out infinite alternate;
+}
+.bars i:nth-child(2) {
+  transform: scaleY(1);
+  animation-delay: -0.7s;
+}
+.bars i:nth-child(3) {
+  transform: scaleY(0.7);
+  animation-delay: -1.6s;
+}
+@keyframes bars {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-weight: 700;
+}
+.settings .volume input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: pan-y;
+}
+.volume input::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--blue) var(--at), var(--fill) var(--at));
+}
+.volume input::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--blue) var(--at), var(--fill) var(--at));
+}
+.volume input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 30px;
+  height: 30px;
+  margin-top: -10px;
+  border: 3px solid var(--blue);
+  border-radius: 50%;
+  background: #fff;
+}
+.volume input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--blue);
+  border-radius: 50%;
+  background: #fff;
+}
+
 /* a board with a column beside it */
 .stage {
   --board: round(down, min(100dvh - 48px, 100vw - var(--rail-size) - 360px, 820px), 8px);

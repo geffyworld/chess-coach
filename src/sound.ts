@@ -1,5 +1,6 @@
 /* Plays the app's sounds. src/synth.ts draws them. */
 import type { Chess, Move } from 'chess.js';
+import { stepBack, syncMusic } from './music-player.ts';
 import { store } from './store.ts';
 import { draw, type Sound } from './synth.ts';
 import { calm } from './ui.ts';
@@ -24,7 +25,8 @@ let turn = 0;
 
 /** Safari only allows sound after a touch, and may stop it again in the background. */
 export function unlockSound(): void {
-  if (!store.settings().sound || typeof AudioContext === 'undefined') return;
+  const { sound, music } = store.settings();
+  if (typeof AudioContext === 'undefined' || !(sound || music || audio)) return;
   try {
     if (!audio) {
       audio = new AudioContext();
@@ -32,8 +34,11 @@ export function unlockSound(): void {
       const session = (navigator as { audioSession?: { type: string } }).audioSession;
       if (session) session.type = 'ambient';
       getReady();
+      // Nobody wants music from an app they have left.
+      document.addEventListener('visibilitychange', () => void (document.visibilityState === 'hidden' ? audio!.suspend() : audio!.resume()).catch(() => undefined));
     }
     if (audio.state !== 'running') void audio.resume().catch(() => undefined);
+    syncMusic(audio);
   } catch {
     // No sound on this device.
   }
@@ -74,6 +79,7 @@ export function play(sound: Sound, delay = 0): void {
   source.connect(audio.destination);
   source.start(at);
   free = at + ROOM[sound];
+  if (!board) stepBack(at, ROOM[sound]);
 }
 
 /** The sound of a move that was just played on `after`. Checkmate is left to the end of the game. */
