@@ -29,8 +29,9 @@ describe('the checkmate helper', () => {
   const mateIn = async (start: string, mode: Mode) => {
     const game = new Game(engine, { me: 'w', level: 0, mode, moves: [], notes: [], start, practice: true } as never, () => undefined, () => undefined);
     game.start();
+    // Searches run in order, so the game's own study is done once this one is.
     await engine.search(start, { depth: 1 });
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise(resolve => setTimeout(resolve));
     game.stop();
     return game.mateIn;
   };

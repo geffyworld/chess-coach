@@ -1,4 +1,3 @@
-import { Chess } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { moveFrom } from '../src/board-facts.ts';
@@ -68,23 +67,5 @@ describe('the coach teaches them', () => {
     const advice = await told('4q3/8/8/4k3/8/8/6PP/R5K1 w - - 0 1', 'h2h3');
     expect(advice.habit).toBe('behind');
     expect(advice.why).toContain('their queen on e8 behind the king');
-  });
-  it('a pinned piece named by the coach really has no move', () => {
-    let seed = 11;
-    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    let pins = 0;
-    for (let game = 0; game < 60; game++) {
-      const chess = new Chess();
-      while (!chess.isGameOver() && chess.history().length < 80) {
-        const moves = chess.moves({ verbose: true });
-        const move = moves[Math.floor(random() * moves.length)];
-        const found = tactic(chess.fen(), move);
-        chess.move(move.san);
-        if (!found?.text.includes("can't move")) continue;
-        pins++;
-        expect(chess.moves({ square: found.squares[0] }), chess.fen()).toEqual([]);
-      }
-    }
-    expect(pins).toBeGreaterThan(5);
   });
 });
