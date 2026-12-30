@@ -6,6 +6,7 @@ import { betterLine } from '../src/coach-card.ts';
 import { face } from '../src/faces.ts';
 import { WarmupScreen } from '../src/screens/work.ts';
 import type { App } from '../src/ui.ts';
+import { Game } from '../src/game.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { amount, checkupDue, finishDue, focus, focusDrill, givenAway, offer, practice, scores, stuckHabits, todayPlan, weakest } from '../src/plan.ts';
 import { LEVELS } from '../src/opponent.ts';
@@ -415,5 +416,17 @@ describe('saved data', () => {
     store.erase();
     expect(store.restore(backup)).toBe('done');
     expect(store.lessons()).toEqual([LESSONS[0].id]);
+  });
+});
+
+describe('your side', () => {
+  it('draws a side for each game when you choose Random, and remembers the choice', () => {
+    store.saveSettings({ ...store.settings(), color: 'random' });
+    expect(store.settings().color).toBe('random');
+    const roll = vi.spyOn(Math, 'random');
+    expect(roll.mockReturnValue(0.49) && Game.fresh(store.settings()).me).toBe('w');
+    expect(roll.mockReturnValue(0.5) && Game.fresh(store.settings()).me).toBe('b');
+    roll.mockRestore();
+    expect(store.settings().color).toBe('random');
   });
 });

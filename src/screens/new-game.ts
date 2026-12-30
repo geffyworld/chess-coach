@@ -4,7 +4,7 @@ import { Game } from '../game.ts';
 import { pieceSrc } from '../look.ts';
 import { LEVELS } from '../opponent.ts';
 import { offer } from '../plan.ts';
-import { store, type Mode } from '../store.ts';
+import { store, type Mode, type Settings } from '../store.ts';
 import { button, put, type App, type Screen } from '../ui.ts';
 
 export const MODES: { id: Mode; name: string; about: string }[] = [
@@ -30,7 +30,7 @@ export class NewGameScreen implements Screen {
     const settings = store.settings();
     if (action === 'level') settings.level = Number(value);
     if (action === 'mode') settings.mode = value as Mode;
-    if (action === 'color') settings.color = value as 'w' | 'b';
+    if (action === 'color') settings.color = value as Settings['color'];
     store.saveSettings(settings);
     if (action === 'start') {
       store.saveGame(Game.fresh(settings));
@@ -52,7 +52,7 @@ export class NewGameScreen implements Screen {
       `<h2>Opponent</h2><div class="picks five">${LEVELS.map((l, i) => pick('level', String(i), level === i, `${face(i)}${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about"><b>${LEVELS[level].name}.</b> ${LEVELS[level].about}</p>`
     );
     put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div>`);
-    put(root, '.side-of', `<h2>Your side</h2><div class="picks two">${pick('color', 'w', color === 'w', `<img src="${pieceSrc('wk')}" alt="">White`)}${pick('color', 'b', color === 'b', `<img src="${pieceSrc('bk')}" alt="">Black`)}</div>`);
+    put(root, '.side-of', `<h2>Your side</h2><div class="picks sides">${pick('color', 'w', color === 'w', `<img src="${pieceSrc('wk')}" alt="">White`)}${pick('color', 'b', color === 'b', `<img src="${pieceSrc('bk')}" alt="">Black`)}${pick('color', 'random', color === 'random', `<span class="either"><img src="${pieceSrc('wk')}" alt=""><img src="${pieceSrc('bk')}" alt=""></span>Random`)}</div>`);
     put(root, '.start', button('start', 'Start game', 'main', { icon: 'play' }));
   }
 }

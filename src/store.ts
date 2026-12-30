@@ -66,7 +66,8 @@ export interface FinishedGame extends Omit<SavedGame, 'notes' | 'asked' | 'gone'
 
 export interface Settings {
   name: string;
-  color: Color;
+  /** The side you play. Random is drawn afresh for each game. */
+  color: Color | 'random';
   level: number;
   mode: Mode;
   sound: boolean;
@@ -274,7 +275,7 @@ export const store = {
     const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, look: PLAIN, music: true, track: 'morning', volume: 60, ...load<Partial<Settings>>('settings', {}) };
     if (!LEVELS[settings.level]) settings.level = 0;
     if (!['guide', 'think', 'own'].includes(settings.mode)) settings.mode = 'guide';
-    if (settings.color !== 'b') settings.color = 'w';
+    if (!['w', 'b', 'random'].includes(settings.color)) settings.color = 'w';
     settings.name = String(settings.name);
     if (!Object.hasOwn(TRACKS, settings.track)) settings.track = 'morning';
     if (!(settings.volume >= 0 && settings.volume <= 100)) settings.volume = 60;

@@ -62,7 +62,8 @@ export class Game {
   }
 
   static fresh(settings: Settings): SavedGame {
-    return { me: settings.color, level: settings.level, mode: settings.mode, moves: [], notes: [] };
+    const me = settings.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : settings.color;
+    return { me, level: settings.level, mode: settings.mode, moves: [], notes: [] };
   }
 
   start(): void {
