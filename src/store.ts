@@ -71,6 +71,8 @@ export interface Settings {
   level: number;
   mode: Mode;
   sound: boolean;
+  /** Shows where their king can go when you can force checkmate soon. */
+  mates: boolean;
   /** Background music: whether it plays, which track, and how loud from 0 to 100. */
   music: boolean;
   track: TrackId;
@@ -272,10 +274,11 @@ export const store = {
   saveGame: (game: SavedGame | null) => save('game', game),
 
   settings(): Settings {
-    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, look: PLAIN, music: true, track: 'morning', volume: 60, ...load<Partial<Settings>>('settings', {}) };
+    const settings: Settings = { name: '', color: 'w', level: 0, mode: 'guide', sound: true, mates: true, look: PLAIN, music: true, track: 'morning', volume: 60, ...load<Partial<Settings>>('settings', {}) };
     if (!LEVELS[settings.level]) settings.level = 0;
     if (!['guide', 'think', 'own'].includes(settings.mode)) settings.mode = 'guide';
     if (!['w', 'b', 'random'].includes(settings.color)) settings.color = 'w';
+    settings.mates = settings.mates !== false;
     settings.name = String(settings.name);
     if (!Object.hasOwn(TRACKS, settings.track)) settings.track = 'morning';
     if (!(settings.volume >= 0 && settings.volume <= 100)) settings.volume = 60;

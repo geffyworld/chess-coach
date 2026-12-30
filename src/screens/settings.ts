@@ -1,3 +1,4 @@
+import { wayOut } from '../board-facts.ts';
 import { Board } from '../board.ts';
 import { ACCENTS, BOARDS, FRAMES, LASTS, LOOKS, PIECES, PLAIN, SCENES, SPEEDS, THEMES, applyLook, choose, pieceSrc, type Look } from '../look.ts';
 import { play, unlockSound } from '../sound.ts';
@@ -11,6 +12,9 @@ type Tab = keyof typeof TABS;
 /** The position beside the choices, and a move to and fro that shows how fast pieces travel. */
 const SHOWN = { fen: 'r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 6', side: 'w', last: 'd7d6', held: 'f3' } as const;
 const THERE = { fen: 'r1bqk2r/ppp2ppp/2np1n2/2b1p1N1/2B1P3/2NP4/PPP2PPP/R1BQK2R b KQkq - 1 6', side: 'w', last: 'f3g5' } as const;
+/** A checkmate in one, with the squares their king can go to. */
+const HUNT = '4k3/R7/8/8/8/8/8/1R4K1 w - - 0 1';
+const HUNTED = { fen: HUNT, side: 'w', hunt: { king: 'e8', out: wayOut(HUNT) } } as const;
 
 const card = (title: string, inside: string) => `<section class="card"><h2>${title}</h2>${inside}</section>`;
 const img = (piece: string, set?: string) => `<img src="${pieceSrc(piece, set)}" alt="">`;
@@ -60,8 +64,23 @@ export class SettingsScreen implements Screen {
     this.back = window.setTimeout(() => this.board?.set(SHOWN), 1100);
   }
 
+  /** Shows the checkmate helper on the small board for a moment. */
+  private showHunt(): void {
+    clearTimeout(this.back);
+    this.board?.set(HUNTED);
+    this.back = window.setTimeout(() => this.board?.set(SHOWN), 3000);
+  }
+
   act(action: string, value: string): void {
     this.message = '';
+    if (action === 'mates') {
+      store.saveSettings({ ...store.settings(), mates: value === 'on' });
+      if (value === 'on') this.showHunt();
+      else {
+        clearTimeout(this.back);
+        this.board?.set(SHOWN);
+      }
+    }
     if (action === 'tab') {
       this.open = value as Tab;
       // Coming back to this page opens the same part of it.
@@ -172,7 +191,7 @@ export class SettingsScreen implements Screen {
   }
 
   private drawLook(root: HTMLElement): void {
-    const { look } = store.settings();
+    const { look, mates } = store.settings();
     put(root, '.tabs', Object.entries(TABS).map(([id, name]) => `<button data-act="tab" data-value="${id}" aria-pressed="${id === this.open}">${name}</button>`).join(''));
     for (const part of root.querySelectorAll<HTMLElement>('[data-tab]')) part.hidden = part.dataset.tab !== this.open;
     root.querySelector<HTMLElement>('.look')!.hidden = !['theme', 'board'].includes(this.open);
@@ -201,7 +220,11 @@ export class SettingsScreen implements Screen {
         card('Last move', samples('last', LASTS, l => `<span class="sample colour last" data-last="${l.id}"></span>`, 'six')) +
         card('Frame', words('frame', FRAMES, 'three')) +
         card('Piece speed', words('speed', SPEEDS, 'four')) +
-        card('On the board', `<div class="pair-of"><div><h3>Letters and numbers</h3>${words('coords', LOOKS.coords, 'two')}</div><div><h3>Dots where a piece can go</h3>${words('dots', LOOKS.dots, 'two')}</div></div>`)
+        card('On the board', `<div class="pair-of"><div><h3>Letters and numbers</h3>${words('coords', LOOKS.coords, 'two')}</div><div><h3>Dots where a piece can go</h3>${words('dots', LOOKS.dots, 'two')}</div></div>`) +
+        card(
+          'Checkmate helper',
+          `<p>When you can force checkmate within three moves, the squares their king can go to turn purple.</p><div class="picks two">${LOOKS.dots.map(c => `<button class="pick" data-act="mates" data-value="${c.id}" aria-pressed="${mates === (c.id === 'on')}">${c.name}</button>`).join('')}</div>`
+        )
     );
   }
 }

@@ -16,6 +16,8 @@ export type Phase = 'mine' | 'judging' | 'paused' | 'theirs' | 'over';
 const HOPELESS = { chance: 5, moves: 5 };
 /** From this winning chance on, only the finish is left. */
 const WON = 95;
+/** A forced checkmate in this many moves or fewer is close enough to point out. */
+const CLOSE = 3;
 /** Your own moves when you play on from a key moment. */
 export const PLAY_ON = 8;
 
@@ -38,6 +40,8 @@ export class Game {
   revealed = false;
   /** A good moment to stop: you have played enough for today, or the game is lost. Shown until your next move. */
   pause: 'enough' | 'gone' | null = null;
+  /** You can force checkmate in this many moves. Only set when it is close and the helper is on. */
+  mateIn: number | null = null;
   /** Set once the game is over. */
   finished: FinishedGame | null = null;
 
@@ -226,6 +230,7 @@ export class Game {
     return this.guard(async () => {
       const id = ++this.turnId;
       this.hint = null;
+      this.mateIn = null;
       this.question = null;
       this.revealed = false;
       this.keep(this.saved);
@@ -239,6 +244,14 @@ export class Game {
         this.phase = 'mine';
         this.lines = study(this.engine, this.chess.fen());
         this.changed();
+        if (this.saved.mode !== 'own' && store.settings().mates) {
+          const mate = (await this.lines)[0]?.mate;
+          if (id !== this.turnId) return;
+          if (mate && mate > 0 && mate <= CLOSE) {
+            this.mateIn = mate;
+            this.changed();
+          }
+        }
         if (this.saved.mode === 'guide') await this.loadHint();
         else if (this.saved.mode === 'think') await this.ask(id);
         return;
@@ -272,7 +285,8 @@ export class Game {
   private async ask(id: number): Promise<void> {
     const ply = this.saved.moves.length;
     const asked = this.saved.asked ?? { ply: -9, times: 0 };
-    if (this.retrying || ply < 4 || asked.times >= 4 || ply - asked.ply < 4 || this.chess.isCheck()) return;
+    // With checkmate this close, their threats can wait.
+    if (this.mateIn || this.retrying || ply < 4 || asked.times >= 4 || ply - asked.ply < 4 || this.chess.isCheck()) return;
     const { threat, threatMove } = await hint(this.engine, this.chess.fen(), await this.lines!, this.last());
     if (id !== this.turnId || this.phase !== 'mine' || this.hint || !this.idle()) return;
     const square = threatMove?.slice(2, 4) ?? null;
@@ -296,6 +310,8 @@ export class Game {
     const counts = !this.retrying && !this.revealed;
     // A hint gives away the habit it names, and a threat it points out gives away the danger.
     const told: (string | null)[] = this.hint ? [this.hint.habit, ...(this.hint.threat ? ['threat', 'guard'] : [])] : this.question ? ['threat', 'guard'] : [];
+    // The helper gives away that there is a checkmate to find.
+    if (this.mateIn) told.push('forcing', 'finish');
     const free = counts && !this.hint?.threat && !this.question;
     this.pause = !this.retrying && this.counted && store.didMove() ? 'enough' : null;
     this.retrying = false;
@@ -304,6 +320,7 @@ export class Game {
     this.advice = null;
     this.answer = null;
     this.question = null;
+    this.mateIn = null;
     this.changed();
 
     const advice = await judge(this.engine, fen, await lines, uci, last);
