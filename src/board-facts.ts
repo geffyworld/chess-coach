@@ -69,6 +69,13 @@ export function prizes(chess: Chess, least = 1): { square: Square; gain: number 
 /** How many squares the king of the side to move can step to. */
 export const kingRoom = (chess: Chess): number => new Set(chess.moves({ verbose: true }).filter(m => m.piece === 'k').map(m => m.to)).size;
 
+/** Where the king of the side that is not to move could step, if it were their turn. Works while you are in check too. */
+export function wayOut(fen: string): Square[] {
+  const [pieces, turn, castling] = fen.split(' ');
+  const chess = new Chess(`${pieces} ${turn === 'w' ? 'b' : 'w'} ${castling} - 0 1`);
+  return [...new Set(chess.moves({ verbose: true }).filter(m => m.piece === 'k').map(m => m.to))];
+}
+
 export function material(chess: Chess, color: Color): number {
   let total = 0;
   for (const row of chess.board())

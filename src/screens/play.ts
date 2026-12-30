@@ -1,6 +1,6 @@
 /* A coached game. */
 import { Chess } from 'chess.js';
-import { material, playUci } from '../board-facts.ts';
+import { NAME, material, moveFrom, other, playUci, wayOut } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
 import { QUESTIONS, SHEET, adviceCard, followMoves, headline, mark, played, setUpSheet, short, showSheet, strip, tone, track, tracker } from '../coach-card.ts';
 import { GRADE_NAME, isSlip } from '../coach.ts';
@@ -194,12 +194,18 @@ export class PlayScreen implements Screen {
       if (game.advice.reply) arrows.push({ move: game.advice.reply, color: 'red' });
     }
     if (game.phase === 'mine') {
-      if (game.hint?.threatMove && game.hint.threat) arrows.push({ move: game.hint.threatMove, color: 'red' });
+      // With checkmate on the board, nothing they want matters.
+      if (game.hint?.threatMove && game.hint.threat && game.mateIn !== 1) arrows.push({ move: game.hint.threatMove, color: 'red' });
       if (game.question?.chosen && game.threat) arrows.push({ move: game.threat.move, color: 'red' });
       if (game.revealed && game.hint) arrows.push({ move: game.hint.move, color: 'green' });
-      else if (game.hint) rings = (mode === 'think' && game.hint.clueSquares.length ? game.hint.clueSquares : game.hint.squares).map(square => ({ square, color: 'blue' }));
+      else if (game.hint && game.mateIn) {
+        const squares = game.mateIn === 1 ? [game.hint.move.slice(0, 2)] : game.hint.clueSquares;
+        if (mode === 'think') rings = squares.map(square => ({ square, color: 'blue' }));
+      } else if (game.hint) rings = (mode === 'think' && game.hint.clueSquares.length ? game.hint.clueSquares : game.hint.squares).map(square => ({ square, color: 'blue' }));
     }
-    return { ...base, arrows, rings, open: game.phase === 'mine' && !game.asking && this.app.engineState === 'ready' && !this.ending };
+    const { fen } = base;
+    const hunt = game.phase === 'mine' && game.mateIn ? { king: game.chess.findPiece({ type: 'k', color: other(me) })[0], out: wayOut(fen) } : undefined;
+    return { ...base, arrows, rings, hunt, open: game.phase === 'mine' && !game.asking && this.app.engineState === 'ready' && !this.ending };
   }
 
   /** What the coach says about your last move. It stays until you move again, whatever they answer. */
@@ -271,11 +277,34 @@ export class PlayScreen implements Screen {
       const right = question.chosen === (question.square ?? 'none');
       return `${headline(right ? 'Yes' : 'Look again', icon(right ? 'check' : 'alert'), right ? 'good' : 'weak', under)}<p>${game.threat ? `${game.threat.text} Now deal with it.` : 'No real threat this time. Your plan comes first.'}</p>`;
     }
+    if (game.mateIn) return this.mate(game.mateIn, under);
     if (hint)
       return `${headline(hint.title, habitIcon(hint.threat ? 'threat' : hint.habit), hint.threat ? 'bad' : 'plain', under)}
         ${hint.threat ? `<p>${hint.threat}</p>` : ''}${mode === 'think' && hint.clue && !game.revealed ? `<p>${hint.clue}</p>` : ''}${game.revealed ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason ? ` ${hint.reason}` : ''}</p>` : ''}${last}`;
     if (mode === 'guide' || this.asked) return `${headline('Your move', icon('eye'), 'plain', under)}<p class="thinking">Looking at the position</p>${last}`;
     return `${headline('Your move', icon('play'), 'plain', under)}${QUESTIONS}${last}`;
+  }
+
+  /** Checkmate is close: what to look for, and where their king can still go. */
+  private mate(moves: number, under: string): string {
+    const { chess, hint, revealed, saved } = this.game;
+    const out = wayOut(chess.fen()).length;
+    const them = out === 1 ? 'the purple square' : 'the purple squares';
+    const now = moves === 1;
+    const look = now
+      ? out
+        ? `Checkmate is a check with no way out. Which check closes ${them}?`
+        : "Their king has no way out already. Which check can't they stop?"
+      : out
+        ? `Their king can go to ${them}. Which check or move shuts it in?`
+        : 'Their king has no way out already. Look at every check.';
+    const from = hint?.move.slice(0, 2);
+    // A hint you ask for says something new: which piece to look at.
+    const clue = saved.mode === 'think' && hint && !revealed ? (now ? `Look at your ${NAME[moveFrom(chess.fen(), hint.move).piece]} on ${from}.` : hint.clue) : null;
+    const threat = !now && !clue && hint?.threat ? `<p>${hint.threat}</p>` : '';
+    return `${headline(now ? 'You can checkmate now' : 'Checkmate is close', habitIcon('finish'), 'good', under)}${threat}${revealed && hint ? '' : `<p>${clue ?? look}</p>`}${
+      revealed && hint ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason && !now ? ` ${hint.reason}` : ''}</p>` : ''
+    }`;
   }
 
   private over(): string {

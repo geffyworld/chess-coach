@@ -23,6 +23,8 @@ export interface BoardState {
   arrows?: Arrow[];
   /** Squares to ring. */
   rings?: { square: string; color: Ink }[];
+  /** Their king, and the squares it could step to. */
+  hunt?: { king: string; out: string[] };
   /** Shows where the piece on this square may go, as if it were picked up. */
   held?: string;
   /** The pieces must arrive within this many milliseconds. */
@@ -103,6 +105,12 @@ export class Board {
     const color = chess.turn() === 'w' ? 'white' : 'black';
     const dests: Dests = new Map();
     if (state.open) for (const m of chess.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
+    const custom = new Map<Key, string>();
+    if (state.hunt) for (const square of [state.hunt.king, ...state.hunt.out]) custom.set(square as Key, square === state.hunt.king ? 'hunted' : 'way-out');
+    if (state.held) {
+      custom.set(state.held as Key, 'selected');
+      for (const m of chess.moves({ square: state.held as never, verbose: true })) custom.set(m.to, m.captured ? 'move-dest oc' : 'move-dest');
+    }
     const now = squares(this.ground.getFen());
     const jump = [...squares(state.fen)].filter((piece, i) => piece !== now[i]).length > ONE_MOVE;
     if (jump) {
@@ -114,7 +122,7 @@ export class Board {
       fen: state.fen,
       orientation: state.side === 'w' ? 'white' : 'black',
       turnColor: color,
-      highlight: { custom: new Map(state.held ? [[state.held as Key, 'selected'], ...chess.moves({ square: state.held as never, verbose: true }).map(m => [m.to, m.captured ? 'move-dest oc' : 'move-dest'] as [Key, string])] : []) },
+      highlight: { custom: custom },
       check: chess.isCheck(),
       lastMove: state.last ? [state.last.slice(0, 2) as Key, state.last.slice(2, 4) as Key] : [],
       selectable: { enabled: !!state.open },
@@ -157,7 +165,7 @@ export class Board {
 
   /** Shows and says the square the keyboard is on. */
   private point(): void {
-    const { side, fen } = this.state!;
+    const { side, fen, hunt } = this.state!;
     const file = this.at.charCodeAt(0) - 97;
     const rank = Number(this.at[1]) - 1;
     this.cursor.hidden = false;
@@ -165,7 +173,7 @@ export class Board {
     this.cursor.style.top = `${(side === 'w' ? 7 - rank : rank) * 12.5}%`;
     const piece = new Chess(fen).get(this.at as never);
     const held = this.ground.state.selected === this.at ? ', picked up' : '';
-    this.box.querySelector('.heard')!.textContent = `${this.at}, ${piece ? `${piece.color === 'w' ? 'white' : 'black'} ${NAME[piece.type]}` : 'empty'}${held}`;
+    this.box.querySelector('.heard')!.textContent = `${this.at}, ${piece ? `${piece.color === 'w' ? 'white' : 'black'} ${NAME[piece.type]}` : 'empty'}${held}${hunt?.out.includes(this.at) ? ', their king can go here' : ''}`;
   }
 
   private cancel(): void {
