@@ -493,6 +493,9 @@ nav[aria-label='Main'] a:focus-visible {
 .picks.two {
   grid-template-columns: repeat(2, minmax(0, 220px));
 }
+.picks.sides {
+  grid-template-columns: repeat(3, minmax(0, 220px));
+}
 .pick {
   display: grid;
   gap: 6px;
@@ -510,6 +513,19 @@ nav[aria-label='Main'] a:focus-visible {
 }
 .pick img {
   width: 58px;
+}
+/* One king, half white and half black. */
+.either {
+  display: grid;
+}
+.either img {
+  grid-area: 1 / 1;
+}
+.either img:first-child {
+  clip-path: inset(0 50% 0 0);
+}
+.either img:last-child {
+  clip-path: inset(0 0 0 50%);
 }
 .pick small {
   font-size: 0.94rem;

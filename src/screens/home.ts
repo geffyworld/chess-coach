@@ -59,6 +59,6 @@ export class HomeScreen implements Screen {
       <section class="card week">${work ? `<div class="habit"><span>${habitIcon(work.habit)}</span><div><p>Remember</p><b>${HABITS[work.habit].line}</b></div></div>` : `<h2>Every move, ask</h2>${QUESTIONS}`}
         ${count ? `<div class="days" role="img" aria-label="${plural(count, 'day')} of practice this week">${days.map((on, i) => `<span class="${on ? 'on' : ''}">${on ? icon('check') : ''}<small>${initial(i)}</small></span>`).join('')}</div>` : ''}</section></div></div>`;
     this.board = new Board(root.querySelector<HTMLElement>('.boardbox')!, { still: true });
-    this.board.set({ fen: chess.fen(), side: game?.me ?? store.settings().color, last: game?.moves.at(-1) });
+    this.board.set({ fen: chess.fen(), side: game?.me ?? (store.settings().color === 'b' ? 'b' : 'w'), last: game?.moves.at(-1) });
   }
 }
