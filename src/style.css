@@ -2228,6 +2228,8 @@ cg-board square.check {
   .stage {
     display: flex;
     flex-direction: column;
+    /* The board hangs from the top, so that it stays put whatever is under it. */
+    justify-content: flex-start;
     gap: 8px;
     height: calc(100dvh - env(safe-area-inset-top));
     min-height: 0;
@@ -2332,7 +2334,7 @@ cg-board square.check {
     display: grid;
     flex: 1 1 auto;
   }
-  .stage.game .pair .yours:has(+ .now:not(:empty)),
+  .stage.game .pair:not(.waiting) .yours:has(+ .now:not(:empty)),
   .stage.game .pair.waiting .now {
     display: none;
   }
@@ -2490,7 +2492,7 @@ cg-board square.check {
     order: 9;
     flex-wrap: nowrap;
     gap: 8px;
-    margin: 0;
+    margin: auto 0 0;
     min-height: 72px;
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
     background: var(--card);
