@@ -180,7 +180,7 @@ export class PlayScreen implements Screen {
     const base = { fen: this.position().fen(), side: me, last: moves[(looking ?? moves.length) - 1] };
     if (looking !== null) {
       const reply = mode === 'own' ? null : game.noteAt(looking - 1)?.advice.reply;
-      return { ...base, arrows: reply ? [{ move: reply, color: 'red' }] : [] };
+      return { ...base, hunt: this.mateThen(looking) ? this.hunt(base.fen) : undefined, arrows: reply ? [{ move: reply, color: 'red' }] : [] };
     }
     const arrows: Arrow[] = [];
     let rings: BoardState['rings'] = [];
@@ -203,9 +203,18 @@ export class PlayScreen implements Screen {
         if (mode === 'think') rings = squares.map(square => ({ square, color: 'blue' }));
       } else if (game.hint) rings = (mode === 'think' && game.hint.clueSquares.length ? game.hint.clueSquares : game.hint.squares).map(square => ({ square, color: 'blue' }));
     }
-    const { fen } = base;
-    const hunt = game.phase === 'mine' && game.mateIn ? { king: game.chess.findPiece({ type: 'k', color: other(me) })[0], out: wayOut(fen) } : undefined;
+    const hunt = game.phase === 'mine' && game.mateIn ? this.hunt(base.fen) : undefined;
     return { ...base, arrows, rings, hunt, open: game.phase === 'mine' && !game.asking && this.app.engineState === 'ready' && !this.ending };
+  }
+
+  /** Their king and where it can go. */
+  private hunt(fen: string): NonNullable<BoardState['hunt']> {
+    return { king: new Chess(fen).findPiece({ type: 'k', color: other(this.game.saved.me) })[0], out: wayOut(fen) };
+  }
+
+  /** How far away checkmate was at an earlier point, if the helper spoke up there. */
+  private mateThen(looking: number): number | undefined {
+    return store.settings().mates ? this.game.saved.mates?.[looking] : undefined;
   }
 
   /** What the coach says about your last move. It stays until you move again, whatever they answer. */
@@ -216,7 +225,7 @@ export class PlayScreen implements Screen {
       const note = game.saved.mode === 'own' && game.phase !== 'over' ? undefined : game.noteAt(looking - 1);
       if (note) return adviceCard(note.advice, true);
       const move = this.position().history({ verbose: true }).at(-1)!;
-      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', played(move.color === game.saved.me ? 'You' : 'They', move));
+      return headline(`Move ${Math.ceil(looking / 2)}`, icon('eye'), 'plain', played(move.color === game.saved.me ? 'You' : 'They', move)) + this.mateBack(looking);
     }
     if (game.phase === 'judging') return `${headline('You moved', icon('eye'))}<p class="thinking">Checking your move</p>`;
     if (!game.advice || game.phase === 'over') return '';
@@ -285,6 +294,14 @@ export class PlayScreen implements Screen {
     return `${headline('Your move', icon('play'), 'plain', under)}${QUESTIONS}${last}`;
   }
 
+  /** The same help when you look back at a position. */
+  private mateBack(looking: number): string {
+    const moves = this.mateThen(looking);
+    if (!moves) return '';
+    const out = wayOut(this.position().fen()).length;
+    return `<p>${moves === 1 ? 'You could give checkmate here.' : 'Checkmate was close here.'} ${out ? `Their king could only go to the purple square${out === 1 ? '' : 's'}.` : 'Their king was trapped, with nowhere to go.'}</p>`;
+  }
+
   /** Checkmate is close: what to look for, and where their king can still go. */
   private mate(moves: number, under: string): string {
     const { chess, hint, revealed, saved } = this.game;
@@ -294,10 +311,10 @@ export class PlayScreen implements Screen {
     const look = now
       ? out
         ? `Checkmate is a check with no way out. Which check closes ${them}?`
-        : "Their king has no way out already. Which check can't they stop?"
+        : "Their king is trapped, with nowhere to go. Which check can't they stop?"
       : out
         ? `Their king can go to ${them}. Which check or move shuts it in?`
-        : 'Their king has no way out already. Look at every check.';
+        : 'Their king is trapped, with nowhere to go. Look at every check.';
     const from = hint?.move.slice(0, 2);
     // A hint you ask for says something new: which piece to look at.
     const clue = saved.mode === 'think' && hint && !revealed ? (now ? `Look at your ${NAME[moveFrom(chess.fen(), hint.move).piece]} on ${from}.` : hint.clue) : null;

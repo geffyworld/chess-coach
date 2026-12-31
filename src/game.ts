@@ -231,6 +231,8 @@ export class Game {
       const id = ++this.turnId;
       this.hint = null;
       this.mateIn = null;
+      // Moves taken back leave nothing behind.
+      for (const ply of Object.keys(this.saved.mates ?? {})) if (Number(ply) >= this.saved.moves.length) delete this.saved.mates![Number(ply)];
       this.question = null;
       this.revealed = false;
       this.keep(this.saved);
@@ -249,6 +251,8 @@ export class Game {
           if (id !== this.turnId) return;
           if (mate && mate > 0 && mate <= CLOSE) {
             this.mateIn = mate;
+            this.saved.mates = { ...this.saved.mates, [this.saved.moves.length]: mate };
+            this.keep(this.saved);
             this.changed();
           }
         }

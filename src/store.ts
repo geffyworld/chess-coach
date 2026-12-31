@@ -32,6 +32,8 @@ export interface SavedGame {
   mode: Mode;
   moves: string[];
   notes: Note[];
+  /** Where the checkmate helper spoke up: moves played so far, and how many moves away checkmate was. */
+  mates?: Record<number, number>;
   /** When the coach last asked about their threat, and how often. */
   asked?: { ply: number; times: number };
   /** The coach has already said that this game can't be saved. */
@@ -42,7 +44,7 @@ export interface SavedGame {
   practice?: boolean;
 }
 
-export interface FinishedGame extends Omit<SavedGame, 'notes' | 'asked' | 'gone' | 'start' | 'practice'> {
+export interface FinishedGame extends Omit<SavedGame, 'notes' | 'asked' | 'mates' | 'gone' | 'start' | 'practice'> {
   id: string;
   result: Result;
   /** Your moves judged, and how many of them were good. */
