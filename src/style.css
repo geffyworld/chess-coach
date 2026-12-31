@@ -1780,12 +1780,30 @@ cg-board square.oc.move-dest {
 cg-board square.check {
   background: radial-gradient(#e5432a 0 25%, #e5432a99 60%, transparent 100%);
 }
-/* Shadows, so that the last move and the dots still show on the same square. */
-cg-board square.way-out {
-  box-shadow: inset 0 0 0 3px #7a2be0, inset 0 0 0 4px #ffffffb3, inset 0 0 0 99px #8b3df07a;
+/* Shadows, so that the last move and the dots still show on the same square. Where two marked squares meet, each draws half of the line. */
+cg-board :is(square.way-out, square.hunted) {
+  --l: 4px;
+  --r: 4px;
+  --t: 4px;
+  --b: 4px;
+  --fill: #8b3df07a;
+  box-shadow: inset var(--l) 0 #7a2be0, inset calc(-1 * var(--r)) 0 #7a2be0, inset 0 var(--t) #7a2be0, inset 0 calc(-1 * var(--b)) #7a2be0, inset 0 0 0 99px var(--fill);
 }
-cg-board square.hunted {
-  box-shadow: inset 0 0 0 3px #7a2be0, inset 0 0 0 4px #ffffffb3;
+/* Their king only gets the line, unless it has nowhere to go: then its own square is all there is to colour. */
+cg-board square.hunted:not(.trapped) {
+  --fill: transparent;
+}
+cg-board square:is(.way-out, .hunted).join-l {
+  --l: 2px;
+}
+cg-board square:is(.way-out, .hunted).join-r {
+  --r: 2px;
+}
+cg-board square:is(.way-out, .hunted).join-t {
+  --t: 2px;
+}
+cg-board square:is(.way-out, .hunted).join-b {
+  --b: 2px;
 }
 .cg-wrap coords {
   font: 700 12px/1 'Albert Sans Variable', sans-serif;
