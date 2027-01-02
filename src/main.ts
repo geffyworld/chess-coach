@@ -2,6 +2,7 @@ import '@fontsource-variable/albert-sans';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import './look.css';
 import './style.css';
+import './studio.css';
 import type { DrillId } from './drills.ts';
 import { browserEngine } from './engine.ts';
 import { icon, type IconName } from './icons.ts';
@@ -20,7 +21,7 @@ import { SettingsScreen } from './screens/settings.ts';
 import { CheckupScreen, LessonScreen, WarmupScreen, openDrill } from './screens/work.ts';
 import { unlockSound } from './sound.ts';
 import { day, store, upgrade, whenFull } from './store.ts';
-import { button, link, type App, type Screen } from './ui.ts';
+import { button, fit, link, type App, type Screen } from './ui.ts';
 
 const MENU: { tab: Screen['tab']; path: string; name: string; icon: IconName }[] = [
   { tab: 'home', path: '', name: 'Home', icon: 'home' },
@@ -34,10 +35,24 @@ const MENU: { tab: Screen['tab']; path: string; name: string; icon: IconName }[]
 upgrade();
 
 const shell = document.querySelector<HTMLElement>('#app')!;
-shell.innerHTML = `<nav aria-label="Main"><img src="pieces/wn.svg" alt="">${MENU.map(
+shell.innerHTML = `<nav aria-label="Main"><img src="pieces/wn.svg" alt=""><i class="at" aria-hidden="true"></i>${MENU.map(
   m => `<a href="#/${m.path}" data-tab="${m.tab}">${icon(m.icon)}${m.name}</a>`
 ).join('')}</nav><div class="full" role="status"></div><main></main>`;
 applyLook(store.settings().look);
+
+/** Slides the marker in the menu to the current item. The menu hides behind a board on a phone, and the marker then keeps its place. */
+const menu = shell.querySelector<HTMLElement>('nav')!;
+function follow(): void {
+  const item = menu.querySelector<HTMLElement>('a[aria-current]');
+  const at = menu.querySelector<HTMLElement>('.at')!;
+  if (!menu.offsetWidth) return;
+  at.classList.toggle('off', !item?.offsetWidth);
+  if (!item?.offsetWidth) return;
+  // It doesn't travel to the very first one.
+  if (!at.style.length) requestAnimationFrame(() => requestAnimationFrame(() => at.classList.add('ready')));
+  at.style.cssText = `--x:${item.offsetLeft}px;--y:${item.offsetTop}px;--w:${item.offsetWidth}px;--h:${item.offsetHeight}px`;
+}
+new ResizeObserver(follow).observe(menu);
 let root = shell.querySelector<HTMLElement>('main')!;
 let screen: Screen | null = null;
 
@@ -111,10 +126,18 @@ function find(name: string, id: string): Screen | null {
 /** Where to go when a page no longer exists, such as a round with no mistakes left. */
 const INSTEAD: Record<string, string> = { new: 'play', lesson: 'lessons', drill: 'drills', finish: 'drills', review: 'progress', again: 'progress' };
 
+/** The words beside or under a board. */
+const fitCards = () => root.querySelectorAll<HTMLElement>('.stage :is(.coach, .panel)').forEach(fit);
+// A phone may turn, and Safari's bars come and go.
+const sizes = new ResizeObserver(fitCards);
+// The letters are a little wider once their font has loaded.
+void document.fonts.ready.then(fitCards);
+
 /** Draws the screen. If that goes wrong, you can still get out. */
 function show(): void {
   try {
     screen?.draw(root);
+    fitCards();
   } catch (error) {
     console.error(error);
     root.innerHTML = `<div class="page narrow"><h1 tabindex="-1">Something went wrong</h1><div class="row">${button('reload-app', 'Reload', 'main', { icon: 'again' })}${link('settings', 'Settings', 'plain', 'gear')}</div></div>`;
@@ -146,11 +169,14 @@ function open(): void {
   const fresh = document.createElement('main');
   root.replaceWith(fresh);
   root = fresh;
+  sizes.disconnect();
+  sizes.observe(root);
   document.title = next.tab === 'home' ? 'Chess Coach' : `${next.title} | Chess Coach`;
   for (const item of shell.querySelectorAll<HTMLElement>('nav a')) {
     if (item.dataset.tab === next.tab) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
+  follow();
   show();
   scrollTo(0, 0);
   if (updated && next.tab === 'home') return location.reload();

@@ -18,14 +18,14 @@ export class LessonsScreen implements Screen {
     const next = nextLesson()?.id;
     root.innerHTML = `<div class="page"><header><h1 tabindex="-1">Lessons</h1><p>${done.length} of ${LESSONS.length}</p>${link('rules', 'Rules', 'plain', 'book')}</header>
       <div class="columns">${LESSON_GROUPS.map(
-        g => `<section><h2>${g.name}</h2>${g.lessons
+        g => `<section><h2>${g.name}</h2><div class="group">${g.lessons
           .map(l => {
             const ok = done.includes(l.id);
             // Questions you missed come back tomorrow. Until then the lesson is half done.
             const half = ok && missed.includes(l.id);
             return `<a class="tile-link ${half ? 'half' : ok ? 'done' : l.id === next ? 'now' : ''}" href="#/lesson/${l.id}"><span class="dot">${icon(ok ? 'check' : 'book')}</span><b>${l.name}</b>${icon('next')}</a>`;
           })
-          .join('')}</section>`
+          .join('')}</div></section>`
       ).join('')}</div></div>`;
   }
 }
@@ -50,7 +50,7 @@ export class DrillsScreen implements Screen {
     const due = store.dueMistakes().length;
     const waiting = store.mistakes().length;
     root.innerHTML = `<div class="page"><header><h1 tabindex="-1">Drills</h1></header><div class="columns">${DRILL_GROUPS.map(
-      g => `<section><h2>${g.name}</h2>${g.drills
+      g => `<section><h2>${g.name}</h2><div class="group">${g.drills
         .map(id => {
           const { name, habit } = DRILLS[id];
           const face = `<span class="dot">${id === 'mixed' ? icon('swap') : id === 'mistakes' ? icon('again') : habitIcon(habit)}</span><b>${name}</b>`;
@@ -58,7 +58,7 @@ export class DrillsScreen implements Screen {
           const best = id === 'mistakes' ? `${due} due` : scores[id] ? `${scores[id].best} of ${ROUND}` : '';
           return `<a class="tile-link" href="#/drill/${id}">${face}<em>${best}</em>${icon('next')}</a>`;
         })
-        .join('')}</section>`
+        .join('')}</div></section>`
     ).join('')}</div>
       <section class="wins"><h2>Finish the win</h2><div class="tiles">${FINISHES.map(
         f => `<a class="tile-link ${finishes[f.id] ? 'done' : ''}" href="#/finish/${f.id}"><span class="dot">${finishes[f.id] ? icon('check') : `<img src="${pieceSrc(`w${PIECE[f.id] ?? 'k'}`)}" alt="">`}</span><b>${f.name}</b><em>${finishes[f.id] ? plural(finishes[f.id], 'move') : ''}</em>${icon('next')}</a>`

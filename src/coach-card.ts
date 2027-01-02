@@ -18,19 +18,22 @@ export const headline = (title: string, tile: string, tone: 'bad' | 'weak' | 'go
 
 export const tone = (grade: Grade) => (grade === 'bad' ? 'bad' : grade === 'weak' ? 'weak' : 'good');
 
-/** The winning chance as a bar, with what the move gave up in a lighter colour. */
+/** A number that counts up or down to its value. */
+export const percent = ({ before, after }: Pick<Advice, 'before' | 'after'>) =>
+  `<b class="count-to" style="--was:${Math.round(before)};--now:${Math.round(after)}"><span>${Math.round(after)}%</span></b>`;
+
+/** The winning chance as a bar, with what the move gave up in a paler colour. */
 export function track(advice: Pick<Advice, 'before' | 'after'>): string {
   const before = Math.round(advice.before);
   const after = Math.round(advice.after);
-  return `<span class="track" aria-hidden="true"><i style="width:${after}%"></i>${before - after >= 3 ? `<u style="width:${before - after}%"></u>` : ''}</span>`;
+  return `<span class="gauge" aria-hidden="true" style="--was:${before};--now:${after}">${before - after >= 3 ? '<u></u>' : ''}<i></i></span>`;
 }
 
 export function chance(advice: Advice): string {
   const before = Math.round(advice.before);
-  const after = Math.round(advice.after);
-  const fell = before - after >= 3;
+  const fell = before - Math.round(advice.after) >= 3;
   return `<div class="chance ${fell ? tone(advice.grade) : ''}">
-    <p>Winning chance ${fell ? `<span>${before}%</span>${icon('forward')}` : ''}<b>${after}%</b></p>
+    <p><em>Winning chance</em> ${fell ? `<span>${before}%</span>${icon('forward')}` : ''}${percent(advice)}</p>
     ${track(advice)}</div>`;
 }
 

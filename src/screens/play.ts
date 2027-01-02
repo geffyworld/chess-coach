@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { NAME, material, moveFrom, other, playUci, wayOut } from '../board-facts.ts';
 import { Board, type Arrow, type BoardState } from '../board.ts';
-import { QUESTIONS, SHEET, adviceCard, followMoves, headline, mark, played, setUpSheet, short, showSheet, strip, tone, track, tracker } from '../coach-card.ts';
+import { QUESTIONS, SHEET, adviceCard, followMoves, headline, mark, played, setUpSheet, short, showSheet, strip, percent, tone, track, tracker } from '../coach-card.ts';
 import { GRADE_NAME, isSlip } from '../coach.ts';
 import { Game } from '../game.ts';
 import { HABITS } from '../habits.ts';
@@ -263,7 +263,7 @@ export class PlayScreen implements Screen {
     const { advice, saved } = this.game;
     if (!advice) return '';
     const fell = advice.before - advice.after >= 3;
-    return `<button class="verdict ${fell ? tone(advice.grade) : ''}" data-act="look" data-value="${saved.moves.length - 1}">${mark(advice.grade)}Your move: ${GRADE_NAME[advice.grade].toLowerCase()}<b>${Math.round(advice.after)}%</b>${icon('next')}${track(advice)}</button>`;
+    return `<button class="verdict ${fell ? tone(advice.grade) : ''}" data-act="look" data-value="${saved.moves.length - 1}"><span class="glance">${mark(advice.grade)}<span>Your move: ${GRADE_NAME[advice.grade].toLowerCase()}</span>${percent(advice)}${icon('next')}${track(advice)}</span></button>`;
   }
 
   /** A good moment to stop, said once. */

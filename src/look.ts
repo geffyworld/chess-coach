@@ -153,5 +153,5 @@ export function applyLook(look: Look): void {
   for (const p of all) new Image().src = p.src;
   const logo = document.querySelector<HTMLImageElement>('nav[aria-label="Main"] > img');
   if (logo) logo.src = pieceSrc('wn');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--nav').trim());
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--page').trim());
 }
