@@ -46,20 +46,6 @@ const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight:
 const ONE_MOVE = 6;
 const squares = (fen: string) => fen.split(' ')[0].replace(/\d/g, n => '.'.repeat(Number(n))).replace(/\//g, '');
 
-/** The class of each square of a hunt. Squares side by side share one line, so each side with a marked neighbour is named. */
-export function huntMarks({ king, out }: NonNullable<BoardState['hunt']>, side: Color): Map<string, string> {
-  const all = [king, ...out];
-  const flip = side === 'w' ? 1 : -1;
-  const sides: [name: string, file: number, rank: number][] = [['l', -flip, 0], ['r', flip, 0], ['t', 0, flip], ['b', 0, -flip]];
-  return new Map(
-    all.map(square => {
-      const joined = sides.filter(([, file, rank]) => all.includes(String.fromCharCode(square.charCodeAt(0) + file) + (Number(square[1]) + rank)));
-      const kind = square !== king ? 'way-out' : out.length ? 'hunted' : 'hunted trapped';
-      return [square, [kind, ...joined.map(([name]) => `join-${name}`)].join(' ')];
-    })
-  );
-}
-
 export class Board {
   private ground: Api;
   private box: HTMLElement;
@@ -120,7 +106,10 @@ export class Board {
     const dests: Dests = new Map();
     if (state.open) for (const m of chess.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
     const custom = new Map<Key, string>();
-    if (state.hunt) for (const [square, name] of huntMarks(state.hunt, state.side)) custom.set(square as Key, name);
+    if (state.hunt) {
+      custom.set(state.hunt.king as Key, 'hunted');
+      for (const square of state.hunt.out) custom.set(square as Key, 'way-out');
+    }
     if (state.held) {
       custom.set(state.held as Key, 'selected');
       for (const m of chess.moves({ square: state.held as never, verbose: true })) custom.set(m.to, m.captured ? 'move-dest oc' : 'move-dest');

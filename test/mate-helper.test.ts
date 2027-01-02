@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
 import { wayOut } from '../src/board-facts.ts';
-import { huntMarks } from '../src/board.ts';
 import { Game } from '../src/game.ts';
 import { store, type Mode } from '../src/store.ts';
 
@@ -19,15 +18,6 @@ describe('where their king can go', () => {
     ['the same when you are in check yourself', '4k3/R7/8/8/8/8/6q1/1R4K1 w - - 0 1', ['d8', 'f8']],
     ['the king of the side not to move, as Black', '1r4k1/8/8/8/8/8/r7/4K3 b - - 0 1', ['d1', 'f1']]
   ])('%s', (_name, fen, squares) => expect(wayOut(fen).sort()).toEqual(squares));
-});
-
-describe('how the squares are drawn', () => {
-  it('joins squares that touch, and turns round for Black', () => {
-    const hunt = { king: 'e8', out: ['d8', 'e7'] };
-    expect(Object.fromEntries(huntMarks(hunt, 'w'))).toEqual({ e8: 'hunted join-l join-b', d8: 'way-out join-r', e7: 'way-out join-t' });
-    expect(Object.fromEntries(huntMarks(hunt, 'b'))).toEqual({ e8: 'hunted join-r join-t', d8: 'way-out join-l', e7: 'way-out join-b' });
-  });
-  it('colours the king when it is trapped', () => expect(huntMarks({ king: 'e6', out: [] }, 'w').get('e6')).toBe('hunted trapped'));
 });
 
 describe('the checkmate helper', () => {
