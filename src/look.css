@@ -19,9 +19,8 @@
   --red-pale: #fce6e1;
   --amber: #bd5400;
   --amber-soft: #ffd591;
-  /* A move that could be better: the mark, its dark sign, and the sign on a pale tile. */
-  --warn: #ffab1a;
-  --on-warn: #3a2100;
+  /* A move that could be better: the mark, and the sign on a pale tile. */
+  --warn: #ec6c00;
   --warn-ink: #c25a00;
   --green: #0c7a53;
   --green-pale: #def3ea;
@@ -110,7 +109,6 @@
   --red-soft: #8a4634;
   --red-pale: #5a2f29;
   --amber: #f0b04a;
-  --warn: #ffbe4d;
   --warn-ink: #ffbe4d;
   --amber-soft: #7d5a22;
   --green: #5fcf9d;

@@ -544,8 +544,13 @@ nav[aria-label='Main'] .at::before {
 .chance p {
   font-weight: 500;
 }
+/* Before and after are one size, whatever the move was. The words are what matters. */
+.chance p > span {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
 .chance b {
-  font-size: 2rem;
+  font-size: 1.15rem;
   font-weight: 600;
 }
 .chance em:has(+ b) {
@@ -607,16 +612,13 @@ nav[aria-label='Main'] .at::before {
   grid-column: 1 / -1;
 }
 .game .pair .chance p > span {
-  font-size: 0.94rem;
+  font-size: 1.15rem;
 }
 .game .pair .chance p > b {
   grid-column: 3;
   margin: 0;
-  font-size: 2rem;
+  font-size: 1.15rem;
   line-height: 1;
-}
-.game .pair .chance:is(.bad, .weak) p > b {
-  font-size: 1.75rem;
 }
 .game .pair .gauge {
   grid-area: 2 / 1 / 3 / -1;
@@ -655,7 +657,10 @@ nav[aria-label='Main'] .at::before {
 }
 .mark.weak {
   background: var(--warn);
-  color: var(--on-warn);
+  color: #fff;
+}
+.mark.weak svg {
+  stroke-width: 4.25;
 }
 .mark.good {
   background: var(--green-pale);
@@ -1002,7 +1007,7 @@ nav[aria-label='Main'] .at::before {
   }
   .glance b {
     margin: 0;
-    font-size: 1.6rem;
+    font-size: 1.15rem;
   }
   .glance > svg {
     width: 18px;
@@ -1019,12 +1024,6 @@ nav[aria-label='Main'] .at::before {
   }
 }
 @media (max-width: 699px) and (min-height: 760px) {
-  .game .pair .yours .chance p > b {
-    font-size: 2.5rem;
-  }
-  .game .pair .yours .chance:is(.bad, .weak) p > b {
-    font-size: 2.2rem;
-  }
   .stage.game .pair .verdict {
     padding: 14px 16px;
   }
@@ -1035,9 +1034,6 @@ nav[aria-label='Main'] .at::before {
   }
   .glance {
     gap: 6px 8px;
-  }
-  .glance b {
-    font-size: 1.3rem;
   }
 }
 
@@ -1273,12 +1269,6 @@ nav[aria-label='Main'] .at::before {
   }
   .coach[data-fit] .glance {
     gap: 4px 8px;
-  }
-  .coach[data-fit] .glance b {
-    font-size: 1.25rem;
-  }
-  .stage.game .pair .yours[data-fit] .chance p > b {
-    font-size: 1.6rem;
   }
   .stage.game .pair .coach:is([data-fit='2'], [data-fit='3'], [data-fit='4']) > .say .tile {
     display: none;
