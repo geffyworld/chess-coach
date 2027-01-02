@@ -6,6 +6,7 @@ A private chess coach for a new player. You play a beatable opponent, and after 
 
 - **Stockfish 19** (the small single-threaded build) runs inside the page and judges every move. There is no server.
 - `src/coach.ts` turns that verdict into a tip. It may only say things that come from Stockfish or from `src/board-facts.ts`, which reads captures, checks and loose pieces straight from the board. `src/reasons.ts` says why a move is good in the same way. When no habit fits, the coach says so and doesn't stop the game.
+- `src/purpose.ts` explains quiet moves: what your move is for, what they would like to do next (Stockfish's best line if you could skip your move) and the question that finds such a move. You see the idea first, and the move only when you ask.
 - `src/opponent.ts` picks from Stockfish's ranked moves the way a person of that level might: it takes free pieces, brings its pieces out, and slips. `scripts/ladder.ts` plays each level against a scripted beginner, or against another level. Neighbours are tuned so that the stronger one scores about 80%. Stockfish's own rating limit starts at 1320, which is too strong for a first opponent.
 - `src/game.ts` runs the game, and `src/moments.ts` picks the key moments: usually three to five, never more than eight.
 - When you can force checkmate within three moves, `src/game.ts` sets `mateIn`, and the board marks every square their king can go to. Settings turns this off, and it never shows in "On my own".
