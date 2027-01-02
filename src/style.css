@@ -316,13 +316,6 @@ nav[aria-label='Main'] a:focus-visible {
   flex-direction: column;
   gap: 20px;
 }
-.home .week {
-  flex: 1;
-  align-content: space-evenly;
-}
-.home .week:has(.questions) {
-  align-content: center;
-}
 .home .side > section:first-child {
   display: grid;
   gap: 14px;
@@ -405,67 +398,14 @@ nav[aria-label='Main'] a:focus-visible {
 .today .btn {
   min-width: 96px;
 }
-.week {
-  gap: 18px;
-}
 .habit p {
   color: var(--soft);
   font-size: 0.97rem;
   font-weight: 600;
 }
-.week .habit > div,
 .focus .habit > div {
   gap: 2px;
 }
-.week .habit b {
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1.17;
-  text-wrap: balance;
-}
-.week .questions {
-  gap: 14px;
-  font-size: 1.2rem;
-}
-.week .questions svg {
-  width: 28px;
-  height: 28px;
-}
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-}
-.days span {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-}
-.days span::before {
-  content: '';
-  grid-area: 1 / 1;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--fill);
-}
-.days .on::before {
-  background: var(--green);
-}
-.days svg {
-  grid-area: 1 / 1;
-  align-self: center;
-  z-index: 1;
-  width: 16px;
-  height: 16px;
-  color: var(--on);
-  stroke-width: 3;
-}
-.days small {
-  color: var(--soft);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
 /* new game */
 .setup section {
   display: grid;
@@ -1063,12 +1003,6 @@ nav[aria-label='Main'] a:focus-visible {
 .game .pair .chance b {
   font-size: 1.15rem;
 }
-.game .pair .track {
-  display: flex;
-  grid-area: 2 / 1 / 3 / -1;
-  height: 9px;
-  margin: 2px 0;
-}
 .game .pair h2 {
   font-size: 1.14rem;
   line-height: 1.2;
@@ -1278,29 +1212,6 @@ nav[aria-label='Main'] a:focus-visible {
 .chance p svg {
   width: 18px;
   height: 18px;
-}
-.track {
-  display: flex;
-  height: 14px;
-  margin-top: 6px;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--track);
-}
-.track i {
-  background: var(--blue);
-}
-.bad .track i {
-  background: var(--red);
-}
-.bad .track u {
-  background: var(--red-soft);
-}
-.weak .track i {
-  background: var(--amber);
-}
-.weak .track u {
-  background: var(--amber-soft);
 }
 .thinking {
   color: var(--soft);
@@ -1585,7 +1496,7 @@ nav[aria-label='Main'] a:focus-visible {
   border-radius: 50%;
 }
 .plot .weak {
-  background-color: var(--amber);
+  background-color: var(--warn);
 }
 .plot .bad {
   background-color: var(--red);
@@ -1927,19 +1838,6 @@ cg-board square:is(.way-out, .hunted).join-b {
   }
 }
 
-/* The seven days give way to the three questions where both don't fit. */
-@media (max-width: 960px), (max-height: 779px) {
-  .week .questions ~ .days {
-    display: none;
-  }
-}
-@media (min-width: 961px) and (min-height: 701px) {
-  .week .questions {
-    gap: 18px;
-    font-size: 1.3rem;
-  }
-}
-
 /* iPad held upright */
 @media (min-width: 700px) and (max-width: 960px) and (min-height: 700px), (min-width: 961px) and (max-width: 1100px) and (orientation: portrait) {
   .stage {
@@ -2058,12 +1956,7 @@ cg-board square:is(.way-out, .hunted).join-b {
   }
   .now-playing {
     justify-self: center;
-    width: min(100%, 100dvh - 720px);
-  }
-  .week .questions {
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
-    font-size: 1.05rem;
+    width: min(100%, 100dvh - 560px);
   }
 }
 /* A smaller iPad held upright needs more height for the same words. */
@@ -2401,11 +2294,6 @@ cg-board square:is(.way-out, .hunted).join-b {
   .verdict b {
     margin-left: auto;
   }
-  .game .pair .verdict .track {
-    flex: 0 0 100%;
-    height: 7px;
-    margin: 0;
-  }
   .verdict > svg {
     width: 18px;
     height: 18px;
@@ -2511,7 +2399,6 @@ cg-board square:is(.way-out, .hunted).join-b {
     flex: none;
     white-space: nowrap;
   }
-  .coach .track,
   .review .graph,
   .review .movebox,
   .review.looking .steps {
@@ -2645,10 +2532,6 @@ cg-board square:is(.way-out, .hunted).join-b {
     font-size: 0.96rem;
     line-height: 1.3;
   }
-  .stage.game .pair .track {
-    height: 7px;
-    margin: 1px 0;
-  }
 }
 
 /* A tall phone has room for bigger words. */
@@ -2687,10 +2570,6 @@ cg-board square:is(.way-out, .hunted).join-b {
   }
   .stage.game .pair h2 {
     font-size: 1.08rem;
-  }
-  .stage.game .pair .track {
-    height: 7px;
-    margin: 1px 0;
   }
   .stage.game .pair .now .tile {
     width: 34px;
@@ -2806,9 +2685,6 @@ cg-board square:is(.way-out, .hunted).join-b {
   }
   .cg-shapes g g {
     animation: fade 160ms ease-out 180ms backwards;
-  }
-  .track u {
-    animation: drain var(--t4) var(--out) 200ms backwards;
   }
   .won {
     animation: fade var(--t3) var(--out);

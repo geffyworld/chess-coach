@@ -45,6 +45,25 @@ export const topRow = (path: string, inside: string) =>
 export const blocks = (kept: boolean[], length: number) =>
   `<div class="blocks${length > 10 ? ' twenty' : ''}" aria-hidden="true">${Array.from({ length }, (_, i) => `<i style="--i:${i}" class="${i < kept.length ? (kept[i] ? 'yes' : 'no') : ''}"></i>`).join('')}</div>`;
 
+/** Rows of choices with one chosen. */
+const choices = (element: HTMLElement) => [element, ...element.querySelectorAll<HTMLElement>('.picks')].filter(e => e.matches('.picks, .tabs, .steps'));
+const chosen = (group: HTMLElement) => group.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current]');
+interface Spot {
+  key?: string;
+  box?: DOMRect;
+}
+const spot = (group: HTMLElement): Spot => ({ key: group.querySelector<HTMLElement>('[data-act]')?.dataset.act, box: chosen(group)?.getBoundingClientRect() });
+
+/** The mark behind the chosen one slides over from the last one. */
+function glide(group: HTMLElement, from: Spot | undefined, to: Spot): void {
+  if (!from?.box?.width || !to.box?.width || from.key !== to.key) return;
+  const [x, y] = [from.box.x - to.box.x, from.box.y - to.box.y];
+  if (!x && !y) return;
+  const now = chosen(group)!;
+  now.style.cssText += `;--from-x:${x}px;--from-y:${y}px`;
+  now.classList.add('glide');
+}
+
 /** Replaces an element's contents only if they changed, so that focus and scrolling survive. */
 const shown = new WeakMap<Element, string>();
 export function put(root: ParentNode, selector: string, html: string): boolean {
@@ -54,7 +73,9 @@ export function put(root: ParentNode, selector: string, html: string): boolean {
   const held = document.activeElement as HTMLElement | null;
   const inside = held && held !== element && element.contains(held) ? held : null;
   const { act, value } = inside?.dataset ?? {};
+  const were = [...choices(element)].map(spot);
   element.innerHTML = html;
+  [...choices(element)].forEach((group, i) => glide(group, were[i], spot(group)));
   if (inside) {
     const same = [...element.querySelectorAll<HTMLElement>('[data-act]')].find(e => e.dataset.act === act && e.dataset.value === value);
     // A button that is switched off can't hold the keyboard, and the one beside it does something else.
@@ -82,4 +103,13 @@ export function tell(root: ParentNode, selector: string, html: string): void {
   void element.offsetWidth;
   element.classList.add('fresh');
   if (!result) element.scrollTop = 0;
+}
+
+/** Steps in studio.css that each make the words of a card a little smaller. */
+const STEPS = 4;
+/** Takes the first step at which a card shows all its words without scrolling. */
+export function fit(card: HTMLElement): void {
+  delete card.dataset.fit;
+  if (!matchMedia('(max-width: 699px)').matches) return;
+  for (let step = 1; step <= STEPS && card.scrollHeight > card.clientHeight; step++) card.dataset.fit = String(step);
 }

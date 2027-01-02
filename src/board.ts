@@ -39,7 +39,7 @@ interface Options {
 }
 
 const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, lineWidth: 11 });
-const BRUSHES = { red: brush('r', '#c9401b'), green: brush('g', '#1d7a55'), blue: brush('b', '#2456e6'), amber: brush('y', '#c27a08'), yellow: brush('y', '#c27a08') };
+const BRUSHES = { red: brush('r', '#d6361f'), green: brush('g', '#0f8a5f'), blue: brush('b', '#0a5cff'), amber: brush('y', '#c27a08'), yellow: brush('y', '#c27a08') };
 const STEP: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
 /** More squares than this change only when a new position is set up, not when a move is played. */

@@ -1,0 +1,1312 @@
+/* Studio: near-monochrome, tonal, one vivid colour for what matters. Loads after style.css. */
+:root {
+  --snap: cubic-bezier(0.2, 0, 0, 1);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pop: cubic-bezier(0.16, 1, 0.3, 1);
+  /* See-through ink, so that the same quiet fill works on the page and on a card. */
+  --cool: color-mix(in srgb, var(--ink) 72%, var(--blue));
+  --tint: color-mix(in srgb, var(--cool) 7%, transparent);
+  --tint-2: color-mix(in srgb, var(--cool) 12%, transparent);
+  --hair: color-mix(in srgb, var(--ink) 9%, transparent);
+  --shade: 15 23 42;
+  --lift-1: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px rgb(var(--shade) / 0.05), 0 2px 6px -1px rgb(var(--shade) / 0.05);
+  --lift-2: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 1px 2px rgb(var(--shade) / 0.04), 0 4px 10px -2px rgb(var(--shade) / 0.05), 0 16px 32px -12px rgb(var(--shade) / 0.1);
+  --lift-3: 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent), 0 8px 24px -4px rgb(var(--shade) / 0.14), 0 32px 64px -16px rgb(var(--shade) / 0.26);
+  --thumb: var(--card);
+  --tray: color-mix(in srgb, var(--cool) 7%, var(--page));
+}
+[data-tone='dark'] {
+  --cool: var(--ink);
+  --shade: 0 0 0;
+  --tint: color-mix(in srgb, var(--ink) 10%, transparent);
+  --tint-2: color-mix(in srgb, var(--ink) 17%, transparent);
+  --hair: color-mix(in srgb, var(--ink) 13%, transparent);
+  --thumb: color-mix(in srgb, var(--ink) 18%, var(--card));
+  --tray: color-mix(in srgb, var(--ink) 7%, var(--page));
+}
+[data-theme='clear'] {
+  --tint: color-mix(in srgb, var(--ink) 16%, transparent);
+  --hair: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+html {
+  background: var(--page);
+}
+body {
+  font-weight: 450;
+  letter-spacing: -0.006em;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.032em;
+}
+h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+b {
+  font-weight: 650;
+}
+:not(.cg-wrap *) > svg {
+  stroke-width: 1.75;
+}
+svg .d {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* buttons */
+.btn {
+  gap: 8px;
+  min-height: 50px;
+  padding: 6px 22px;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.btn,
+.step,
+.steps button,
+.verdict,
+.tile-link,
+.moves button {
+  transition: transform 140ms var(--snap), background-color 140ms var(--snap), opacity 180ms var(--snap), color 180ms var(--snap);
+}
+.btn.main {
+  background: linear-gradient(color-mix(in srgb, var(--ink) 90%, var(--card)), var(--ink));
+  color: var(--page);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(var(--shade) / 0.2), 0 3px 6px -2px rgb(var(--shade) / 0.16), 0 10px 20px -8px rgb(var(--shade) / 0.24);
+}
+.btn.plain,
+.step,
+.steps button {
+  background: var(--tint);
+  box-shadow: none;
+}
+.btn.danger {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 1px 2px rgb(var(--shade) / 0.2), 0 10px 18px -8px color-mix(in srgb, var(--red) 60%, transparent);
+}
+:is(.btn, .step, .steps .arrow):disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: color-mix(in srgb, var(--soft) 72%, transparent);
+  box-shadow: none;
+}
+.btn:active:enabled,
+a.btn:active,
+.step:active:enabled,
+.steps button:active:enabled {
+  transform: scale(0.965);
+  transition-duration: 60ms;
+}
+:is(.btn.plain, .step):active:enabled,
+a.btn.plain:active {
+  background: var(--tint-2);
+}
+.btn.main:active {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(var(--shade) / 0.3);
+}
+@media (hover: hover) {
+  .btn.main:hover:enabled,
+  a.btn.main:hover {
+    background: linear-gradient(color-mix(in srgb, var(--ink) 76%, var(--card)), color-mix(in srgb, var(--ink) 92%, var(--card)));
+  }
+  :is(.btn.plain, .step):hover:enabled,
+  a.btn.plain:hover {
+    background: var(--tint-2);
+    box-shadow: none;
+  }
+}
+.btn.back,
+.btn.gear {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+/* menu */
+nav[aria-label='Main'] {
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 1px 0 0 var(--hair);
+  color: var(--soft);
+}
+nav[aria-label='Main'] a {
+  position: relative;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: color 180ms var(--snap), transform 140ms var(--snap);
+}
+nav[aria-label='Main'] a[aria-current] {
+  background: none;
+  color: var(--ink);
+}
+nav[aria-label='Main'] a:focus-visible {
+  outline-color: var(--blue);
+}
+nav[aria-label='Main'] a svg {
+  transition: transform 140ms var(--snap);
+}
+nav[aria-label='Main'] a:active svg {
+  transform: scale(0.88);
+}
+nav[aria-label='Main'] a svg .d {
+  fill: transparent;
+  transition: fill 180ms var(--snap);
+}
+nav[aria-label='Main'] a[aria-current] svg .d {
+  fill: currentColor;
+}
+nav[aria-label='Main'] a[aria-current] svg .k {
+  stroke: var(--card);
+}
+nav[aria-label='Main'] .at {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 20px;
+  background: var(--tint);
+  transform: translate(var(--x), var(--y));
+  transition: opacity 120ms;
+}
+nav[aria-label='Main'] .at.ready {
+  transition: transform 220ms var(--snap), opacity 120ms;
+}
+nav[aria-label='Main'] img {
+  height: 58px;
+  object-fit: contain;
+}
+nav[aria-label='Main'] .at.off {
+  opacity: 0;
+}
+nav[aria-label='Main'] .at::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 12px);
+  left: -10px;
+  width: 3px;
+  height: 24px;
+  border-radius: 0 3px 3px 0;
+  background: var(--blue);
+}
+
+/* surfaces */
+.card {
+  border-radius: 24px;
+  box-shadow: var(--lift-2);
+}
+.group {
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--lift-2);
+}
+.dot {
+  background: var(--tint);
+}
+.done > .dot,
+.today li.done .dot {
+  background: var(--green-pale);
+  color: var(--green);
+}
+.now > .dot {
+  background: var(--blue);
+  color: var(--on);
+}
+.habit strong {
+  font-weight: 650;
+}
+.habits {
+  gap: 24px 48px;
+  margin-top: 14px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--lift-2);
+}
+.habits .habit > span svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* A row in a group: the line starts where the words do. */
+.group .tile-link,
+.today li {
+  position: relative;
+  min-height: 72px;
+  padding: 10px 16px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.group .tile-link:active {
+  transform: none;
+  background: var(--tint);
+  transition-duration: 40ms;
+}
+:is(.group .tile-link, .today li) + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 74px;
+  height: 1px;
+  background: var(--hair);
+}
+:is(.tile-link, .today) .dot {
+  width: 44px;
+  height: 44px;
+}
+:is(.tile-link, .today) .dot svg {
+  width: 24px;
+  height: 24px;
+}
+.tile-link .dot img {
+  width: 32px;
+}
+.tile-link > svg {
+  width: 20px;
+  height: 20px;
+  color: color-mix(in srgb, var(--soft) 75%, transparent);
+}
+.tile-link b {
+  font-weight: 600;
+}
+.tile-link.half .dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.tile-link.off {
+  color: var(--soft);
+}
+.tiles .tile-link {
+  min-height: 72px;
+  padding: 10px 16px;
+  border-radius: 20px;
+  box-shadow: var(--lift-1);
+}
+@media (hover: hover) {
+  a.tile-link:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--card));
+    box-shadow: none;
+  }
+  .tiles a.tile-link:hover {
+    box-shadow: var(--lift-2);
+  }
+}
+
+/* home */
+.home .gear {
+  display: none;
+}
+.today {
+  gap: 0;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--lift-2);
+}
+.today li {
+  min-height: 80px;
+}
+.today li.now,
+.today li.done {
+  background: none;
+  box-shadow: none;
+}
+.today b {
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+.today em {
+  font-weight: 600;
+}
+.today .btn {
+  min-width: 92px;
+  min-height: 44px;
+  padding: 4px 18px;
+  font-size: 1rem;
+}
+.now-playing {
+  border-radius: 28px;
+}
+.now-playing cg-board {
+  border-radius: 8px;
+}
+.now-playing h2 {
+  font-size: 1.4rem;
+}
+.now-playing .btn {
+  min-height: 54px;
+  font-size: 1.06rem;
+}
+.habit p {
+  font-weight: 500;
+}
+.habit > span {
+  color: var(--ink);
+}
+.focus .habit > span {
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--blue);
+}
+.focus .habit > span svg {
+  width: 30px;
+  height: 30px;
+}
+/* Choices: a tray with a thumb that slides to the chosen one. */
+.picks,
+.tabs,
+.settings .choices .picks:is(.three, .four) {
+  position: relative;
+  isolation: isolate;
+  gap: 0;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--tray);
+}
+.card .picks {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--cool) 7%, var(--card));
+}
+.picks .pick,
+.tabs button {
+  position: relative;
+  border-radius: 20px;
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  transition: color 180ms var(--snap), opacity 120ms;
+}
+.picks .pick:active,
+.tabs button:active {
+  transform: none;
+  opacity: 0.6;
+}
+.picks .pick[aria-pressed='true'],
+.tabs [aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+:is(.picks, .tabs) [aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--thumb);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(var(--shade) / 0.08), 0 3px 8px -1px rgb(var(--shade) / 0.12);
+}
+.picks .pick b {
+  color: var(--ink);
+}
+.picks .pick small {
+  font-weight: 450;
+}
+.card .picks .pick {
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 16px;
+  font-size: 1rem;
+}
+.picks.five .pick {
+  padding: 16px 4px 14px;
+}
+.picks.five .next {
+  top: -11px;
+}
+.pick .next {
+  padding: 3px 10px;
+  font-weight: 600;
+}
+.picks.two,
+.picks.sides {
+  justify-content: start;
+}
+.picks.sides {
+  width: fit-content;
+  max-width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 190px));
+}
+/* How much help: each choice is a line with its own mark. */
+.how .pick {
+  grid-template-columns: minmax(0, 1fr) 24px;
+  justify-items: start;
+  gap: 2px 12px;
+  padding: 14px 16px;
+  text-align: left;
+}
+.how .pick > * {
+  grid-column: 1;
+}
+.how .pick::after {
+  content: '';
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.how .pick[aria-pressed='true']::after {
+  background: var(--blue);
+  box-shadow: inset 0 0 0 7.5px var(--blue), inset 0 0 0 12px var(--on);
+}
+.setup .start .btn {
+  min-height: 58px;
+  font-size: 1.12rem;
+}
+.promo > div {
+  border-radius: 28px;
+  box-shadow: var(--lift-3);
+}
+.promo {
+  background: rgb(10 14 22 / 0.5) !important;
+}
+.promo .pick {
+  border-radius: 16px;
+  background: var(--tint);
+  box-shadow: none;
+}
+.samples button {
+  font-weight: 550;
+}
+.samples {
+  --ring: var(--ink);
+}
+
+/* the winning chance */
+@property --n {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+.gauge {
+  --tone: var(--blue);
+  --trace: color-mix(in srgb, var(--blue) 28%, transparent);
+  position: relative;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cool) 11%, transparent);
+}
+.bad .gauge {
+  --tone: var(--red);
+  --trace: var(--red-soft);
+}
+.weak .gauge {
+  --tone: var(--warn);
+  --trace: color-mix(in srgb, var(--warn) 38%, transparent);
+}
+/* Each is as long as the bar and slides in from the left, so that its end stays round. */
+.game .pair .chance .gauge {
+  margin: 4px 0 2px;
+}
+.gauge :is(i, u) {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateX(calc((var(--to) - 100) * 1%));
+}
+.gauge i {
+  --to: var(--now);
+  background: var(--tone);
+}
+.gauge u {
+  --to: var(--was);
+  background: var(--trace);
+}
+.count-to {
+  position: relative;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+.chance {
+  display: grid;
+  gap: 8px;
+}
+.chance p {
+  font-weight: 500;
+}
+.chance b {
+  font-size: 2rem;
+  font-weight: 600;
+}
+.chance em:has(+ b) {
+  margin-right: auto;
+}
+.game .pair .chance em {
+  margin: 0;
+}
+.chance p svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* the coach */
+.tile {
+  background: var(--tint);
+  color: var(--ink);
+}
+.bad .tile {
+  background: var(--red-pale);
+  color: var(--red);
+}
+.weak .tile {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn-ink);
+}
+.good .tile {
+  background: var(--green-pale);
+  color: var(--green);
+}
+.under {
+  font-weight: 550;
+}
+.say h2 {
+  font-weight: 650;
+}
+.recap,
+.offer {
+  border-top: 1px solid var(--hair);
+}
+.won .btn.plain {
+  background: color-mix(in srgb, var(--on) 18%, transparent);
+  color: var(--on);
+}
+.questions {
+  font-weight: 550;
+}
+.game .pair .chance p {
+  width: auto;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-self: start;
+  align-items: center;
+  justify-items: end;
+  gap: 4px;
+  font-size: 0.8rem;
+}
+.game .pair .chance em {
+  grid-column: 1 / -1;
+}
+.game .pair .chance p > span {
+  font-size: 0.94rem;
+}
+.game .pair .chance p > b {
+  grid-column: 3;
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1;
+}
+.game .pair .chance:is(.bad, .weak) p > b {
+  font-size: 1.75rem;
+}
+.game .pair .gauge {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.game .pair .coach {
+  border-radius: 22px;
+  padding: 14px 16px;
+}
+
+/* moves */
+.moves button {
+  border-radius: 10px;
+  font-weight: 550;
+  font-size: 0.97rem;
+}
+.moves button:active {
+  background: var(--tint);
+}
+.moves li > span {
+  font-weight: 500;
+}
+.moves [aria-current] {
+  background: var(--thumb);
+  box-shadow: var(--lift-1);
+}
+.moves em {
+  font-weight: 700;
+}
+.sheet .moves [aria-current],
+.strip .moves [aria-current] {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  box-shadow: none;
+}
+.mark svg {
+  stroke-width: 2.75;
+}
+.mark.weak {
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.mark.good {
+  background: var(--green-pale);
+  color: var(--green);
+}
+
+/* review */
+.steps button {
+  border-radius: 999px;
+  font-weight: 650;
+}
+.steps [aria-current],
+.against .both[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--page);
+}
+.pips i {
+  height: 6px;
+}
+.pips .on {
+  background: var(--ink);
+}
+.measure strong,
+.totals strong,
+.takeaway .score {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.measure strong,
+.totals strong {
+  font-size: 3rem;
+}
+.measure p,
+.totals span,
+.takeaway p {
+  font-weight: 500;
+}
+.trend polyline {
+  stroke-width: 2;
+}
+.blocks i {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--tint-2);
+}
+.blocks .yes {
+  background: var(--green);
+}
+.blocks .no {
+  background: var(--red-soft);
+}
+.games li {
+  border-top: 1px solid var(--hair);
+}
+.options .btn {
+  border-radius: 18px;
+}
+.options .chosen {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.options .yes {
+  background: var(--green);
+  color: var(--on);
+}
+.options .no {
+  background: var(--red-pale);
+  box-shadow: none;
+  color: var(--red);
+}
+.result {
+  border-radius: 18px;
+}
+.result:not(.yes, .no) {
+  background: var(--tint);
+}
+.takeaway .disc {
+  background: var(--green-pale);
+  color: var(--green);
+}
+.takeaway .disc.blue {
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--blue);
+}
+.method span {
+  background: var(--tint);
+  font-weight: 650;
+}
+.method [aria-current] {
+  font-weight: 650;
+}
+
+/* settings */
+.settings input:not([hidden], [type='range']) {
+  border: 0;
+  border-radius: 16px;
+  background: var(--tint);
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 999px;
+}
+.tabs button {
+  min-width: 100px;
+  min-height: 44px;
+  border-radius: 999px;
+}
+.volume input::-webkit-slider-runnable-track {
+  height: 6px;
+}
+.volume input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.2), 0 4px 10px -2px rgb(0 0 0 / 0.2);
+}
+.volume {
+  font-weight: 600;
+}
+/* Nothing said, no gap. */
+.said:empty {
+  margin-bottom: -18px;
+}
+.notice {
+  border-radius: 18px;
+}
+
+/* all moves */
+.sheet {
+  border-radius: 28px 28px 0 0;
+  background: var(--card);
+  box-shadow: var(--lift-3);
+}
+.sheet::backdrop {
+  background: rgb(10 14 22 / 0.4);
+}
+.sheet header {
+  padding-left: 8px;
+}
+.sheet .btn {
+  min-height: 44px;
+  padding: 4px 18px;
+}
+
+@media (min-width: 700px) {
+  /* The moves fade out where there are more of them. */
+  .movebox {
+    padding-block: 8px;
+    -webkit-mask: linear-gradient(transparent, #000 14px calc(100% - 10px), transparent);
+    mask: linear-gradient(transparent, #000 14px calc(100% - 10px), transparent);
+  }
+}
+@media (min-width: 961px) and (min-height: 561px) {
+  .game .pair .yours {
+    padding: 16px 18px;
+  }
+  .game .pair .now {
+    padding: 16px 18px;
+  }
+}
+
+@media (max-width: 699px) {
+  #app {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  .page {
+    padding-inline: 16px;
+  }
+  nav[aria-label='Main'] {
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    box-shadow: 0 -1px 0 var(--hair);
+  }
+  nav[aria-label='Main'] a {
+    font-size: 12px;
+    gap: 4px;
+  }
+  nav[aria-label='Main'] .at {
+    background: none;
+  }
+  /* The marker rides on the top line of the bar. */
+  nav[aria-label='Main'] .at::before {
+    top: -4px;
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+  }
+  .home .gear {
+    display: inline-flex;
+    padding: 0;
+  }
+  .now-playing {
+    padding: 14px;
+    border-radius: 24px;
+  }
+  .now-playing cg-board {
+    border-radius: 10px;
+  }
+  .now-playing .btn {
+    min-height: 50px;
+  }
+  .today li {
+    min-height: 72px;
+    padding: 10px 14px;
+  }
+  .today .dot {
+    width: 44px;
+    height: 44px;
+  }
+  .today li + li::before {
+    left: 72px;
+    right: 14px;
+  }
+  .picks.five {
+    gap: 0;
+  }
+  .picks.five .pick {
+    min-height: 96px;
+    padding: 12px 2px 10px;
+    font-size: 1rem;
+  }
+  .picks.sides {
+    width: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .setup .start {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    margin: 0 -16px;
+    padding: 20px 16px 12px;
+    background: linear-gradient(transparent, var(--page) 20px);
+    box-shadow: none;
+  }
+  .tiles {
+    gap: 0;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--card);
+    box-shadow: var(--lift-2);
+  }
+  .tiles .tile-link {
+    position: relative;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .tiles .tile-link + .tile-link::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 16px;
+    left: 74px;
+    height: 1px;
+    background: var(--hair);
+  }
+  .tabs button {
+    min-width: 0;
+  }
+
+  /* a game */
+  .stage.game .movebox,
+  .stage.review:is(.looking, .trying) .movebox {
+    gap: 8px;
+  }
+  .step {
+    border: 0;
+    border-radius: 50%;
+  }
+  .stage .strip .moves li {
+    border-radius: 22px;
+    padding: 3px 3px 3px 12px;
+    box-shadow: var(--lift-1);
+  }
+  .stage .strip button {
+    border-radius: 19px;
+    padding: 0 8px;
+  }
+  .stage .actions {
+    /* The buttons sit close above the line at the bottom of an iPhone, which leaves the words more room. */
+    min-height: 0;
+    padding-top: 6px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom) - 10px);
+    background: none;
+    box-shadow: none;
+  }
+  .stage.stage .coach,
+  .stage .panel {
+    border-radius: 28px;
+  }
+  /* Even room all round the winning chance. */
+  .stage.game .pair .now:has(.verdict) {
+    padding-bottom: 12px;
+  }
+  .stage.game .pair .now:has(.verdict)::after {
+    display: none;
+  }
+  .stage .strip button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .stage .strip .castles {
+    gap: 3px;
+    padding: 0 5px;
+  }
+  .stage .strip button > span:not(.mark) {
+    flex: 0 1 auto;
+  }
+  .tile {
+    border-radius: 15px;
+  }
+  /* The winning chance stands at the foot of the card. */
+  .stage.game .pair .now:not(:empty) {
+    display: flex;
+    flex-direction: column;
+  }
+  .stage.game .pair:not(.waiting) .yours:has(+ .now:not(:empty)),
+  .stage.game .pair.waiting .now:not(:empty) {
+    display: none;
+  }
+  .stage.game .pair .now > * {
+    flex: none;
+  }
+  .stage.game .pair .verdict {
+    display: block;
+    position: relative;
+    z-index: 1;
+    width: auto;
+    margin: auto -4px 0;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--tint);
+    font-weight: 550;
+  }
+  .verdict:active {
+    transform: scale(0.98);
+    background: var(--tint-2);
+  }
+  .glance {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 8px;
+  }
+  .glance b {
+    margin: 0;
+    font-size: 1.6rem;
+  }
+  .glance > svg {
+    width: 18px;
+    height: 18px;
+    color: var(--soft);
+  }
+  .game .pair .glance .gauge {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+@media (max-width: 699px) and (max-height: 759px) {
+  .coach:not(.yours, .now) .gauge {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (min-height: 760px) {
+  .game .pair .yours .chance p > b {
+    font-size: 2.5rem;
+  }
+  .game .pair .yours .chance:is(.bad, .weak) p > b {
+    font-size: 2.2rem;
+  }
+  .stage.game .pair .verdict {
+    padding: 14px 16px;
+  }
+}
+@media (max-width: 699px) and (max-height: 759px) {
+  .stage.game .pair .verdict {
+    padding: 8px 12px;
+  }
+  .glance {
+    gap: 6px 8px;
+  }
+  .glance b {
+    font-size: 1.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glide::before {
+    animation: glide 220ms var(--snap);
+  }
+  .fresh .gauge i {
+    animation: fill 380ms var(--out) 60ms backwards;
+  }
+  /* The number turns over with the bar. */
+  .fresh .count-to span {
+    color: transparent;
+  }
+  .fresh .count-to::after {
+    content: counter(n) '%';
+    content: counter(n) '%' / '';
+    position: absolute;
+    right: 0;
+    --n: var(--now);
+    counter-reset: n var(--n);
+    animation: count 380ms var(--out) 60ms backwards;
+  }
+  .sheet[open] {
+    animation: sheet 260ms var(--out);
+  }
+  .sheet[open]::backdrop {
+    animation: fade 180ms;
+  }
+  .options .no {
+    animation: none;
+  }
+  .how .pick[aria-pressed='true']::after {
+    transition: none;
+  }
+}
+@keyframes glide {
+  from {
+    transform: translate(var(--from-x), var(--from-y));
+  }
+}
+@keyframes fill {
+  from {
+    transform: translateX(calc((var(--was) - 100) * 1%));
+  }
+}
+@keyframes count {
+  from {
+    --n: var(--was);
+  }
+}
+@keyframes sheet {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.line {
+  padding-right: 52px;
+}
+
+/* Home on an iPad on its side: the steps for today share the height of the board beside them. */
+@media (min-width: 961px) and (orientation: landscape) {
+  .home .side > section {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .home .today {
+    display: grid;
+    grid-auto-rows: minmax(80px, 1fr);
+  }
+  .home .today li {
+    gap: 20px;
+    padding-inline: 24px;
+  }
+  .home .today li + li::before {
+    left: 104px;
+    right: 24px;
+  }
+  .home .today .dot {
+    width: 60px;
+    height: 60px;
+  }
+  .home .today .dot svg {
+    width: 30px;
+    height: 30px;
+  }
+  .home .today b {
+    font-size: 1.35rem;
+  }
+  .home .today .btn {
+    min-height: 50px;
+    min-width: 104px;
+  }
+}
+
+/* Home and a new game take exactly one phone screen: the rows share what is left, within reason. */
+@media (max-width: 699px) {
+  .home,
+  .setup {
+    --tall: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: var(--tall);
+  }
+  .home {
+    --small: round(down, clamp(112px, var(--tall) - 520px, 168px), 8px);
+    --row: clamp(56px, (var(--tall) - var(--small) - 204px) / 3, 104px);
+    padding-block: 14px 16px;
+    gap: clamp(14px, var(--tall) / 28, 24px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .home h1 {
+    font-size: 1.6rem;
+  }
+  .now-playing {
+    grid-template-columns: var(--small) minmax(0, 1fr);
+  }
+  .now-playing .boardbox {
+    width: var(--small);
+  }
+  .home .side > section {
+    flex: 1;
+    gap: 10px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .home .today {
+    align-self: start;
+  }
+  .home .today li {
+    min-height: var(--row);
+    padding-block: 4px;
+  }
+  .home:has(.today li:nth-child(4)) {
+    --row: clamp(56px, (var(--tall) - var(--small) - 204px) / 4, 96px);
+  }
+  .setup {
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: clamp(12px, var(--tall) / 34, 24px);
+    padding-block: 14px 0;
+  }
+  .setup h1 {
+    font-size: 1.6rem;
+  }
+  .setup section {
+    gap: clamp(6px, var(--tall) / 70, 12px);
+  }
+  .setup .start {
+    align-self: end;
+  }
+  .setup h2 {
+    font-size: 1.15rem;
+  }
+  .setup .about {
+    font-size: 0.94rem;
+  }
+  .setup .picks.five .pick {
+    min-height: 80px;
+    padding: 7px 2px 5px;
+    gap: 3px;
+  }
+  .setup .picks.five .face {
+    width: 40px;
+    height: 40px;
+  }
+  .setup .how .pick {
+    min-height: clamp(48px, (var(--tall) - 378px) / 5, 72px);
+    padding: 4px 14px;
+    gap: 0 12px;
+    font-size: 1rem;
+  }
+  .setup .picks.sides .pick {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    min-height: clamp(48px, (var(--tall) - 378px) / 5, 72px);
+    padding: 4px;
+    gap: 6px;
+    font-size: 1rem;
+  }
+  .setup .picks.sides img {
+    width: 32px;
+  }
+  .setup .start {
+    padding: 8px 16px 10px;
+  }
+  .setup .start .btn {
+    min-height: 52px;
+  }
+}
+
+/* The coach's words always fit their card on a phone. ui.ts picks the first of these steps that does. */
+@media (max-width: 699px) {
+  .stage.stage :is(.coach, .panel)[data-fit] {
+    padding-block: 10px;
+    gap: 6px;
+  }
+  .stage .panel[data-fit] .you {
+    display: none;
+  }
+  .stage .panel[data-fit] .ask {
+    font-size: 1.15rem;
+  }
+  .stage .panel[data-fit] .options .btn {
+    min-height: 44px;
+  }
+  .stage .panel[data-fit] .result {
+    padding: 8px 14px;
+    font-size: 1rem;
+  }
+  .stage .panel[data-fit] .result h2 {
+    font-size: 1.05rem;
+  }
+  .stage.stage :is(.coach, .panel):is([data-fit='2'], [data-fit='3'], [data-fit='4']) :is(p, .recap) {
+    font-size: 0.95rem;
+    line-height: 1.28;
+  }
+  .stage.stage :is(.coach, .panel):is([data-fit='3'], [data-fit='4']) :is(p, .recap) {
+    font-size: 0.9rem;
+  }
+  .stage.game .pair .coach[data-fit] {
+    padding-block: 10px;
+    gap: 5px 10px;
+  }
+  .stage.game .pair .coach[data-fit='1'] > p,
+  .stage.game .pair .coach[data-fit='1'] .recap {
+    font-size: 1rem;
+    line-height: 1.32;
+  }
+  .stage.game .pair .coach[data-fit] h2 {
+    font-size: 1.08rem;
+  }
+  .stage.game .pair .coach[data-fit] .verdict {
+    padding: 7px 12px 9px;
+  }
+  .coach[data-fit] .glance {
+    gap: 4px 8px;
+  }
+  .coach[data-fit] .glance b {
+    font-size: 1.25rem;
+  }
+  .stage.game .pair .yours[data-fit] .chance p > b {
+    font-size: 1.6rem;
+  }
+  .stage.game .pair .coach:is([data-fit='2'], [data-fit='3'], [data-fit='4']) > .say .tile {
+    display: none;
+  }
+  .stage.game .pair .coach:is([data-fit='2'], [data-fit='3'], [data-fit='4']) :is(p, .recap) {
+    line-height: 1.28;
+  }
+  .stage.game .pair .coach[data-fit='2'] > p,
+  .stage.game .pair .coach[data-fit='2'] .recap {
+    font-size: 0.95rem;
+  }
+  .stage.game .pair .coach[data-fit='3'] > p,
+  .stage.game .pair .coach[data-fit='3'] .recap {
+    font-size: 0.9rem;
+  }
+  .stage.game .pair .coach[data-fit='4'] {
+    padding-block: 8px;
+    gap: 3px 10px;
+  }
+  .stage.game .pair .coach[data-fit='4'] .verdict {
+    padding-block: 5px 7px;
+  }
+  .stage.game .pair .coach[data-fit='4'] > p,
+  .stage.game .pair .coach[data-fit='4'] .recap {
+    font-size: 0.85rem;
+    line-height: 1.22;
+  }
+  .stage.game .pair .coach:is([data-fit='3'], [data-fit='4']) .under {
+    display: none;
+  }
+}

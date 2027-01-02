@@ -4,26 +4,27 @@
 :root,
 [data-theme] {
   color-scheme: light;
-  --ink: #14233b;
-  --soft: #51617a;
-  --nav: #14233b;
-  --nav-ink: #fff;
-  --rail: #22344f;
-  --page: #e6eef7;
+  --ink: #0d1016;
+  --soft: #59616e;
+  --nav: #fff;
+  --page: #f4f5f7;
   --card: #fff;
-  --line: #c9d6e5;
-  --edge: #8396b0;
-  --fill: #cfdceb;
-  --blue: #2456e6;
+  --line: #e3e6ea;
+  --edge: #8b93a0;
+  --fill: #e6e8ec;
+  --blue: #0a5cff;
   --on: #fff;
-  --track: #14233b;
-  --red: #c9401b;
-  --red-soft: #f3b9a6;
-  --red-pale: #f8d3c6;
-  --amber: #a56200;
-  --amber-soft: #efd09a;
-  --green: #1d7a55;
-  --green-pale: #d6eee2;
+  --red: #cf3318;
+  --red-soft: #f5b3a5;
+  --red-pale: #fce6e1;
+  --amber: #bd5400;
+  --amber-soft: #ffd591;
+  /* A move that could be better: the mark, its dark sign, and the sign on a pale tile. */
+  --warn: #ffab1a;
+  --on-warn: #3a2100;
+  --warn-ink: #c25a00;
+  --green: #0c7a53;
+  --green-pale: #def3ea;
   /* Behind a small picture of a piece. */
   --chip: transparent;
 }
@@ -36,75 +37,63 @@
   --ink: #1d3322;
   --soft: #4d6352;
   --nav: #23492f;
-  --rail: #305c3d;
   --page: #e6f0dc;
   --line: #cbdcbd;
   --edge: #7f9a78;
   --fill: #d0e2c2;
   --blue: #2f7a3a;
-  --track: #1d3322;
   --green: #1a7a68;
 }
 [data-theme='coast'] {
   --ink: #0f3340;
   --soft: #466672;
   --nav: #0d4a5c;
-  --rail: #195e72;
   --page: #dff1f2;
   --line: #bddcdf;
   --edge: #729aa3;
   --fill: #c4e2e5;
   --blue: #00758c;
-  --track: #0f3340;
 }
 [data-theme='palace'] {
   --ink: #1f2b28;
   --soft: #56645f;
   --nav: #1f4a3d;
-  --rail: #2d5c4e;
   --page: #ecefed;
   --line: #d2dad6;
   --edge: #86968f;
   --fill: #d9e2de;
   --blue: #23705a;
-  --track: #1f2b28;
 }
 [data-theme='blossom'] {
   --ink: #43203a;
   --soft: #7a5470;
   --nav: #6d2a58;
-  --rail: #823b6b;
   --page: #fbe8f0;
   --line: #efcadb;
   --edge: #b283a0;
   --fill: #f3d2e1;
   --blue: #b8327d;
-  --track: #43203a;
 }
 [data-theme='sunset'] {
   --ink: #3f2230;
   --soft: #7a5358;
   --nav: #54263f;
-  --rail: #6c3650;
   --page: #ffe6d3;
   --line: #f3ccb1;
   --edge: #b98a7a;
   --fill: #fad3b8;
   --blue: #b8461f;
-  --track: #3f2230;
   --red: #b3243c;
 }
 [data-theme='clear'] {
   --ink: #000;
   --soft: #333;
   --nav: #000;
-  --rail: #2b2b2b;
   --page: #ededed;
   --line: #8a8a8a;
   --edge: #333;
   --fill: #cfcfcf;
   --blue: #0038c7;
-  --track: #000;
   --red: #a81500;
   --amber: #7a4700;
   --green: #00603a;
@@ -121,16 +110,16 @@
   --red-soft: #8a4634;
   --red-pale: #5a2f29;
   --amber: #f0b04a;
+  --warn: #ffbe4d;
+  --warn-ink: #ffbe4d;
   --amber-soft: #7d5a22;
   --green: #5fcf9d;
   --green-pale: #1f4d3e;
-  --track: #0007;
 }
 [data-theme='midnight'] {
   --ink: #e8eefa;
   --soft: #a5b4cf;
   --nav: #0a1222;
-  --rail: #18243c;
   --page: #111b30;
   --card: #1d2a45;
   --line: #33425f;
@@ -144,7 +133,6 @@
   --ink: #f3ecd9;
   --soft: #b5c2ad;
   --nav: #0b1f18;
-  --rail: #17352a;
   --page: #14302a;
   --card: #1f4238;
   --line: #356053;
@@ -159,7 +147,6 @@
   --ink: #f5f0e4;
   --soft: #b9b3a5;
   --nav: #101013;
-  --rail: #232328;
   --page: #1b1b20;
   --card: #2a2a31;
   --line: #44444d;
@@ -173,7 +160,6 @@
   --ink: #f8ebdc;
   --soft: #ccb29b;
   --nav: #22110b;
-  --rail: #3b2118;
   --page: #351f17;
   --card: #4b2d22;
   --line: #6d4738;
@@ -189,7 +175,6 @@
   --ink: #f3eaff;
   --soft: #b9a7d9;
   --nav: #130822;
-  --rail: #26123f;
   --page: #1d0e33;
   --card: #2d1a4b;
   --line: #4a3170;
@@ -408,7 +393,7 @@ html:is([data-accent='blue'], [data-accent='teal'], [data-accent='green'], [data
 /* The colour of the last move */
 :root,
 [data-last='yellow'] {
-  --last: #ffd25799;
+  --last: #ffd94aa8;
 }
 [data-last='blue'] {
   --last: #3f8cff80;
@@ -692,7 +677,7 @@ html[data-scene='stars'][data-tone='dark'] {
 .theme-sample .bar {
   inset: 0 auto 0 0;
   width: 17px;
-  background: var(--nav);
+  background: color-mix(in srgb, var(--ink) 8%, var(--card));
 }
 .theme-sample .squares {
   --wide: 4;

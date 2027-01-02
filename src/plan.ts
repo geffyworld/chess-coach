@@ -182,12 +182,6 @@ export function todayPlan(): { steps: PlanStep[]; done: boolean; back: boolean }
   return { steps: order.map(o => o.step), done: steps.every(s => s.done), back };
 }
 
-/** The last seven days, oldest first. */
-export const week = (): boolean[] => {
-  const days = store.days();
-  return Array.from({ length: 7 }, (_, i) => days.includes(day(i - 6)));
-};
-
 const TREND = 3;
 const SHOWN = 10;
 
