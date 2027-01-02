@@ -372,7 +372,7 @@ export function explain(fen: string, lines: Line[], mine: Line, last?: LastMove,
   if (advice.betterMove) {
     const winning = finishing(new Chess(fen), lines[0]);
     const why = (pv: string[]) => {
-      const reason = purpose(fen, pv, winning, last, plan);
+      const reason = purpose(fen, pv, winning, last, plan, !!plan && advice.reply === plan.move);
       return reason && whole(reason);
     };
     const better = why(lines.find(l => l.pv[0] === advice.betterMove)?.pv ?? [advice.betterMove]);

@@ -34,8 +34,8 @@ export function chance(advice: Advice): string {
     ${track(advice)}</div>`;
 }
 
-/** The explanation already names the better move. */
-const told = ({ why, better }: Advice) => why.toLowerCase().includes(better!.toLowerCase().replace(/, check(mate)?$/, ''));
+/** The explanation already names the better move. Their answer may have the same name, such as a pawn to e4 for either side. */
+export const told = ({ why, better }: Pick<Advice, 'why' | 'better'>) => !/^(Their best answer is|This allows) /.test(why) && why.toLowerCase().includes(better!.toLowerCase().replace(/, check(mate)?$/, ''));
 
 /** The better move and why it is good. Never the same thing twice. */
 export function betterLine(advice: Advice): string {

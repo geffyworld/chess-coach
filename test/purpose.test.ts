@@ -2,6 +2,7 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
 import { nodeEngine } from '../scripts/node-engine.ts';
+import { betterLine } from '../src/coach-card.ts';
 import { hint, judge, study } from '../src/coach.ts';
 import { aimOf, purpose, quietHabit, readPlan, whole } from '../src/purpose.ts';
 import { moveFrom, passTurn } from '../src/board-facts.ts';
@@ -76,6 +77,11 @@ describe('help in a quiet position', () => {
     expect(help).toMatchObject({ threat: null, title: 'Which of your pieces has no guard?', aim: 'guard your bishop on e3 before anything attacks it' });
     expect(help.aim).not.toContain('d1');
     expect(await told(EARLY, 'c3d1')).toMatchObject({ motto: 'Guard it before they come' });
+  });
+  it('names the better move even when their answer goes to the same square', async () => {
+    const advice = await told('r1b2rk1/pppqb1pp/2n5/4pp1n/2P5/1Q3NP1/PP1NPPBP/R1B2RK1 w - - 0 11', 'e2e3');
+    expect(advice).toMatchObject({ reply: 'e5e4', betterMove: 'e2e4', reason: 'It stops their plan.' });
+    expect(betterLine(advice)).toContain('Pawn to e4');
   });
   it('keeps quiet about plans while there is a real threat', async () => {
     expect(await asked('r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3')).toMatchObject({ plan: null, aim: null });
