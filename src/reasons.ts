@@ -7,7 +7,9 @@ import { tactic, type TacticKind } from './tactics.ts';
 
 export type ReasonKind =
   | TacticKind | 'mate' | 'promote' | 'back' | 'win' | 'stop' | 'castle' | 'save' | 'swap' | 'develop' | 'centre' | 'attack' | 'box' | 'run' | 'king' | 'check' | 'line' | 'reach' | 'answer'
-  | 'guard' | 'open' | 'air' | 'keep' | 'pair' | 'push' | 'offer';
+  | 'guard' | 'open' | 'air' | 'keep' | 'pair' | 'push' | 'offer'
+  // What a quiet move is for. 'foil' and 'ready' need Stockfish's line, so they come from purpose.ts.
+  | 'early' | 'middle' | 'aside' | 'foil' | 'ready';
 
 /** The move before this one. `captured` names the piece it took, when known. */
 export interface LastMove {
@@ -85,6 +87,13 @@ function newTarget(chess: Chess, position: Chess, move: Move): Square | null {
   return targets[0]?.square ?? null;
 }
 
+/** What the moved piece could win next, with help from the others, and could not before. */
+function newPrey(chess: Chess, position: Chess, move: Move): Square | null {
+  const flipped = captureGain(position, move.to) > 0 ? null : passTurn(position.fen());
+  if (!flipped) return null;
+  return prizes(new Chess(flipped)).find(p => position.attackers(p.square, move.color).includes(move.to) && !captureGain(chess, p.square))?.square ?? null;
+}
+
 /** The squares that the piece on `square` covers. */
 export function covers(chess: Chess, square: Square, color: Color): Square[] {
   const found: Square[] = [];
@@ -132,6 +141,26 @@ export function newGuard(chess: Chess, position: Chess, move: Move): Square | nu
     .filter(p => position.attackers(p.square, them).length >= chess.attackers(p.square, move.color).length && position.attackers(p.square, them).length > 0)
     .sort((a, b) => VALUE[b.type] - VALUE[a.type]);
   return found[0]?.square ?? null;
+}
+
+/** A knight or bishop of ours that nothing guarded, that they don't attack yet, and that this move guards. */
+function earlyGuard(chess: Chess, position: Chess, move: Move): Square | null {
+  const them = other(move.color);
+  const found = [...position.findPiece({ type: 'n', color: move.color }), ...position.findPiece({ type: 'b', color: move.color })];
+  return found.find(s => s !== move.to && !chess.attackers(s, move.color).length && !position.attackers(s, them).length && position.attackers(s, move.color).includes(move.to)) ?? null;
+}
+
+/** Their bishop, rook or queen that our king shared a line with, until this step. */
+function linedWith(chess: Chess, king: Square, them: Color): Square | null {
+  const big = (['q', 'r', 'b'] as PieceSymbol[]).flatMap(type => chess.findPiece({ type, color: them }));
+  return (
+    big.find(s => {
+      const straight = s[0] === king[0] || s[1] === king[1];
+      const type = chess.get(s)!.type;
+      if (!straight && !between(s, king).length) return false;
+      return type === 'q' || (type === 'r') === straight ? between(s, king).filter(x => chess.get(x)).length === 1 : false;
+    }) ?? null
+  );
 }
 
 /** A bishop, rook or queen of ours that sees at least three more squares because this move got out of its way. */
@@ -250,6 +279,8 @@ function plainReason(fen: string, uci: string, winning: boolean, last?: LastMove
   if (offer) return say('offer', `offers to swap ${NAME[offer]}s${material(chess, me) >= 3 ? ', which helps you because you are ahead' : ''}`);
   const protege = newGuard(chess, position, move);
   if (protege && !captureGain(position, move.to)) return say('guard', `guards your ${NAME[position.get(protege)!.type]} on ${protege}`);
+  const prey = newPrey(chess, position, move);
+  if (prey) return say('attack', `attacks their ${NAME[position.get(prey)!.type]} on ${prey}`);
   const row = Number(move.to[1]);
   if (isPassed(position, move.to) && !captureGain(position, move.to) && (isEndgame(chess) || (me === 'w' ? row >= 5 : row <= 4))) return say('run', 'takes your pawn closer to becoming a queen');
   if (move.piece === 'k' && isEndgame(chess) && !chess.isCheck()) {
@@ -271,6 +302,12 @@ function plainReason(fen: string, uci: string, winning: boolean, last?: LastMove
     };
     if (king[1] === (me === 'w' ? '1' : '8') && apart(king, move.to) <= 2 && shut(chess) && !shut(position)) return say('air', 'gives your king a way out');
   }
+  if (move.piece === 'k' && !isEndgame(chess)) {
+    const line = linedWith(chess, move.from, other(me));
+    if (line && !linedWith(position, move.to, other(me))) return say('aside', `steps your king out of line with their ${NAME[chess.get(line)!.type]} on ${line}`);
+  }
+  const ward = captureGain(position, move.to) ? null : earlyGuard(chess, position, move);
+  if (ward) return say('early', `guards your ${NAME[position.get(ward)!.type]} on ${ward} before anything attacks it`);
   const slider = opened(chess, position, move);
   if (slider && !captureGain(position, move.to)) return say('open', `opens a line for your ${NAME[slider]}`);
   const play = captureGain(position, move.to) ? null : pawnPlay(position, move);
@@ -279,10 +316,16 @@ function plainReason(fen: string, uci: string, winning: boolean, last?: LastMove
     const facing = (['k', 'q'] as PieceSymbol[]).find(type => position.findPiece({ type, color: other(me) }).some(s => s[0] === move.to[0] && between(move.to, s).filter(x => position.get(x)).length <= 2));
     if (facing) return say('line', `lines your rook up with their ${NAME[facing]}`);
   }
+  const held = captureGain(position, move.to) || move.piece === 'k' ? [] : middleCovered(position, move.to, me).filter(s => !chess.attackers(s, me).includes(move.from));
+  if (move.piece === 'p' && held.length) {
+    const own = position.get(held[0]);
+    return say('middle', own?.color === me ? `backs up your ${NAME[own.type]} on ${held[0]} in the middle` : `fights for ${held[0]} in the middle`);
+  }
   const guest = keptOut(fen, chess, position, move);
   if (guest && !captureGain(position, move.to)) return say('keep', `keeps their ${NAME[guest.type]} off ${guest.square}`);
+  if (held.length && held.length + 1 > middleCovered(chess, move.from, me).length) return say('middle', `covers ${held.join(' and ').replace(/ and (?=.* and )/g, ', ')} in the middle`);
   if ('nbrq'.includes(move.piece) && !captureGain(position, move.to) && reach(position, move.to, me) >= reach(chess, move.from, me) + 2)
-    return say('reach', `gives your ${NAME[move.piece]} more squares to go to`);
+    return say('reach', `gives your ${NAME[move.piece]} more to do: it covers ${reach(position, move.to, me)} squares, not ${reach(chess, move.from, me)}`);
   if ('nbq'.includes(move.piece) && !captureGain(position, move.to) && middle(move.to) <= 1.5 && middle(move.to) < middle(move.from))
     return say('reach', `brings your ${NAME[move.piece]} to the middle of the board`);
   return null;

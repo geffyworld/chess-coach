@@ -2910,3 +2910,23 @@ cg-board square:is(.way-out, .hunted).join-b {
     transition: none !important;
   }
 }
+
+/* Two plans need the room more than the name of their last move, which the board and the list of moves show too. */
+@media (max-width: 699px), (orientation: portrait) {
+  .stage.game .now:has(.plan) .under {
+    display: none;
+  }
+}
+@media (max-width: 699px) {
+  .stage.game .now:has(.plan) .tile {
+    display: none;
+  }
+  .stage.game .pair .now:has(.plan) > p {
+    font-size: 0.98rem;
+    line-height: 1.3;
+  }
+  .stage.game .pair .now:has(.plan) {
+    padding: 10px 14px;
+    gap: 5px;
+  }
+}

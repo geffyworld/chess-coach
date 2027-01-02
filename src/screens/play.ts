@@ -196,6 +196,8 @@ export class PlayScreen implements Screen {
     if (game.phase === 'mine') {
       // With checkmate on the board, nothing they want matters.
       if (game.hint?.threatMove && game.hint.threat && game.mateIn !== 1) arrows.push({ move: game.hint.threatMove, color: 'red' });
+      // Nothing to fear yet, so it is not red.
+      if (game.hint?.planMove && !game.mateIn) arrows.push({ move: game.hint.planMove, color: 'amber' });
       if (game.question?.chosen && game.threat) arrows.push({ move: game.threat.move, color: 'red' });
       if (game.revealed && game.hint) arrows.push({ move: game.hint.move, color: 'green' });
       else if (game.hint && game.mateIn) {
@@ -289,7 +291,7 @@ export class PlayScreen implements Screen {
     if (game.mateIn) return this.mate(game.mateIn, under);
     if (hint)
       return `${headline(hint.title, habitIcon(hint.threat ? 'threat' : hint.habit), hint.threat ? 'bad' : 'plain', under)}
-        ${hint.threat ? `<p>${hint.threat}</p>` : ''}${mode === 'think' && hint.clue && !game.revealed ? `<p>${hint.clue}</p>` : ''}${game.revealed ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason ? ` ${hint.reason}` : ''}</p>` : ''}${last}`;
+        ${hint.threat ? `<p>${hint.threat}</p>` : ''}${hint.plan ? `<p class="plan"><b>Their plan:</b> ${hint.plan}.</p>` : ''}${hint.aim && !game.revealed ? `<p><b>Your plan:</b> ${hint.aim}.</p>` : ''}${mode === 'think' && hint.clue && !hint.aim && !game.revealed ? `<p>${hint.clue}</p>` : ''}${game.revealed ? `<p class="better"><b>Try:</b> ${hint.moveText}.${hint.reason ? ` ${hint.reason}` : ''}</p>` : ''}${last}`;
     if (mode === 'guide' || this.asked) return `${headline('Your move', icon('eye'), 'plain', under)}<p class="thinking">Looking at the position</p>${last}`;
     return `${headline('Your move', icon('play'), 'plain', under)}${QUESTIONS}${last}`;
   }
