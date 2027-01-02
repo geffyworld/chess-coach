@@ -1,16 +1,17 @@
 /* Setting up a new game. */
 import { face } from '../faces.ts';
 import { Game } from '../game.ts';
+import { icon, type IconName } from '../icons.ts';
 import { pieceSrc } from '../look.ts';
 import { LEVELS } from '../opponent.ts';
 import { offer } from '../plan.ts';
 import { store, type Mode, type Settings } from '../store.ts';
 import { button, put, type App, type Screen } from '../ui.ts';
 
-export const MODES: { id: Mode; name: string; about: string }[] = [
-  { id: 'guide', name: 'Guide me', about: 'Help before and after each move' },
-  { id: 'think', name: 'Think first', about: 'Help after each move' },
-  { id: 'own', name: 'On my own', about: 'No help until the end' }
+export const MODES: { id: Mode; name: string; about: string; icon: IconName }[] = [
+  { id: 'guide', name: 'Guide me', about: 'Help before and after each move', icon: 'chat' },
+  { id: 'think', name: 'Think first', about: 'Help after each move', icon: 'bulb' },
+  { id: 'own', name: 'On my own', about: 'No help until the end', icon: 'person' }
 ];
 
 const pick = (action: string, value: string, on: boolean, inside: string) =>
@@ -51,7 +52,7 @@ export class NewGameScreen implements Screen {
       '.who',
       `<h2>Opponent</h2><div class="picks five">${LEVELS.map((l, i) => pick('level', String(i), level === i, `${face(i)}${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about"><b>${LEVELS[level].name}.</b> ${LEVELS[level].about}</p>`
     );
-    put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `${m.name}${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div><p class="about">${MODES.find(m => m.id === mode)!.about}.</p>`);
+    put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<i>${icon(m.icon)}</i><b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div>`);
     put(root, '.side-of', `<h2>Your side</h2><div class="picks sides">${pick('color', 'w', color === 'w', `<img src="${pieceSrc('wk')}" alt="">White`)}${pick('color', 'b', color === 'b', `<img src="${pieceSrc('bk')}" alt="">Black`)}${pick('color', 'random', color === 'random', `<span class="either"><img src="${pieceSrc('wk')}" alt=""><img src="${pieceSrc('bk')}" alt=""></span>Random`)}</div>`);
     put(root, '.start', button('start', 'Start game', 'main', { icon: 'play' }));
   }

@@ -31,6 +31,9 @@ const PATHS = {
   branch: '<path d="M4 12h6l9-7M10 12l9 7M14 5h5v5M14 19h5v-5"/>',
   swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  chat: '<path class="d" d="M5.500 4.500h13a2.500 2.500 0 0 1 2.500 2.500v7a2.500 2.500 0 0 1-2.500 2.500H13L8.500 20v-3.500h-3A2.500 2.500 0 0 1 3 14V7a2.500 2.500 0 0 1 2.500-2.500z"/><path d="M8 10.500h.01M12 10.500h.01M16 10.500h.01"/>',
+  bulb: '<path class="d" d="M9 17c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500z"/><path d="M10 21h4"/>',
+  person: '<circle class="d" cx="12" cy="8" r="4"/><path class="d" d="M4.500 20a7.500 7.500 0 0 1 15 0z"/>',
   up: '<path d="M12 19.5v-15M6 10.5l6-6 6 6"/>'
 };
 export type IconName = keyof typeof PATHS;
