@@ -51,7 +51,7 @@ export class NewGameScreen implements Screen {
       '.who',
       `<h2>Opponent</h2><div class="picks five">${LEVELS.map((l, i) => pick('level', String(i), level === i, `${face(i)}${l.who}<small>${l.name}</small>${tag(next?.level === i)}`)).join('')}</div><p class="about"><b>${LEVELS[level].name}.</b> ${LEVELS[level].about}</p>`
     );
-    put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `<b>${m.name}</b><small>${m.about}</small>${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div>`);
+    put(root, '.how', `<h2>Coach</h2><div class="picks three">${MODES.map(m => pick('mode', m.id, mode === m.id, `${m.name}${tag(next?.mode === m.id && mode !== m.id)}`)).join('')}</div><p class="about">${MODES.find(m => m.id === mode)!.about}.</p>`);
     put(root, '.side-of', `<h2>Your side</h2><div class="picks sides">${pick('color', 'w', color === 'w', `<img src="${pieceSrc('wk')}" alt="">White`)}${pick('color', 'b', color === 'b', `<img src="${pieceSrc('bk')}" alt="">Black`)}${pick('color', 'random', color === 'random', `<span class="either"><img src="${pieceSrc('wk')}" alt=""><img src="${pieceSrc('bk')}" alt=""></span>Random`)}</div>`);
     put(root, '.start', button('start', 'Start game', 'main', { icon: 'play' }));
   }
