@@ -17,11 +17,11 @@
   --red: #cf3318;
   --red-soft: #f5b3a5;
   --red-pale: #fce6e1;
-  --amber: #bd5400;
+  --amber: #b06800;
   --amber-soft: #ffd591;
   /* A move that could be better: the mark, and the sign on a pale tile. */
-  --warn: #ec6c00;
-  --warn-ink: #c25a00;
+  --warn: #f59300;
+  --warn-ink: #b06800;
   --green: #0c7a53;
   --green-pale: #def3ea;
   /* Behind a small picture of a piece. */
