@@ -659,7 +659,7 @@ nav[aria-label='Main'] .at::before {
   background: var(--warn);
   color: #fff;
 }
-.mark.weak svg {
+.mark:is(.weak, .bad) svg {
   stroke-width: 4.25;
 }
 .mark.good {
